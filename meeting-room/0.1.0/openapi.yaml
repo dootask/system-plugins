@@ -1,0 +1,1601 @@
+openapi: 3.0.3
+info:
+  title: 会议室 Meeting Rooms
+  version: "0.1.0"
+  description: >-
+    DooTask 官方「会议室（meeting-room）」应用指令接口（共 14 个指令），供
+    `doo app call meeting-room <指令>` 与产品内 AI 助手调用。
+
+    鉴权说明：身份由 DooTask 主程序为当前用户自动签发应用令牌（Authorization: Bearer）并注入请求头，
+    调用时无需也不能手动传递鉴权头；后端据此反查当前用户真实 userid 与管理员身份。
+
+    时间与隐私约定：
+    1. 预约接口中的时间字段（startMs / endMs / fromMs / toMs）统一使用 UTC 毫秒时间戳整数；
+       查询空闲会议室（find-available-rooms）额外支持直接传带时区的 ISO-8601 字符串（start / end），
+       AI 助手查空房时推荐优先传 ISO-8601 字符串（如 2026-12-15T14:00:00+08:00），
+       返回值中会带换算好的 startMs / endMs，可直接用于 create-booking。
+    2. 开启了私密标记（isPrivate=true）的预约，对非发起人、非参会人且非管理员的用户自动脱敏
+       （masked=true，清空 title / agenda / attendeeIds / attendeeNames），且不允许无权限用户读取录音、转写文稿或纪要上下文。
+
+    会议录音转写与 AI 纪要闭环约定：
+    1. AI 助手在整理某场会议的纪要、提炼待办或回答会议内容前，务必先调用 `get-meeting-transcript`
+       读取预约详情、房间信息、录音列表、合并转写文稿（transcriptText）、手写笔记（notes）、已有纪要（summary）及转写状态（transcriptionStatus）。
+    2. 若发现该会议有尚未转写或转写失败的录音，可先调用 `transcribe-recording`（推荐传 `waitSeconds: 20`）触发后台语音转写并同步等待短音频结果；
+       超长音频会立即返回 `transcribing` 状态，待后台切片转写完成后再调 `get-meeting-transcript` 读取。
+    3. 整理完结构化会议纪要后，调用 `save-meeting-summary` 回写 Markdown 纪要正文、关键结论、遗留问题与行动项；
+       如用户要求同步给参会人，再调用 `share-meeting-summary` 通过「会议室」机器人推送纪要通知卡片。
+
+# 说明：主程序调用 `doo app call` 时直连 compose 服务容器（service:port），绕过 nginx 且不剥离前缀；
+# 容器内 TanStack 路由 basepath 为 /apps/meeting-room，故下方所有 path 必须完整保留 /apps/meeting-room/api/... 前缀。
+servers:
+  - url: http://meeting-room:3000
+    description: 容器内部服务地址（实际目标由 0.1.0/config.yml 的 openapi.service 与 openapi.port 指定）
+
+tags:
+  - name: identity
+    description: 当前用户身份与全局预订规则
+  - name: rooms
+    description: 会议室列表与空房查询
+  - name: bookings
+    description: 会议室预约查询、创建、修改、取消、提前结束与签到
+  - name: minutes
+    description: 会议上下文、录音后台转写、AI 结构化纪要回写与机器人分享
+
+paths:
+  /apps/meeting-room/api/me:
+    get:
+      operationId: whoami
+      summary: 查询当前用户身份与全局预订规则
+      description: >-
+        返回当前调用者的 DooTask 身份信息（userid、昵称、邮箱、头像、是否会议室管理员 isAdmin）、
+        全局预订规则（单次最大时长 maxDurationMinutes、最长提前天数 maxAdvanceDays、
+        是否启用防占坑自动释放 autoReleaseEnabled 与超时分钟数 autoReleaseMinutes）以及插件版本号。
+        AI 助手在预订前可先调用本接口确认当前用户身份与时长/提前天数限制。
+      tags: [identity]
+      responses:
+        "200":
+          description: 当前用户身份与公共配置
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+
+  /apps/meeting-room/api/rooms:
+    get:
+      operationId: list-rooms
+      summary: 列出可用会议室
+      description: >-
+        返回按排序权重（sortOrder 升序）排列的会议室列表，包含房间 ID、名称、楼层、容纳人数、
+        设备标签（如投屏/白板/视频会议）、简介与每日可订时段（openStart–openEnd）。
+        默认仅返回启用中的会议室；管理员可传 includeDisabled=1 查看维护停用的房间。
+        非管理员响应中不包含门口屏令牌 displayToken。
+      tags: [rooms]
+      parameters:
+        - name: includeDisabled
+          in: query
+          required: false
+          description: 传 "1" 时同时返回维护停用的会议室（仅管理员生效，普通用户传值会被忽略）
+          schema:
+            type: string
+            enum: ["0", "1"]
+            default: "0"
+            example: "0"
+      responses:
+        "200":
+          description: 会议室列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomListResponse"
+
+  /apps/meeting-room/api/bookings/available:
+    get:
+      operationId: find-available-rooms
+      summary: 查询指定时段空闲会议室
+      description: >-
+        按目标起止时间与可选条件（最低人数、设备标签、楼层）筛选当前启用且该时段无冲突的空闲会议室。
+        开始时间必须在 start（推荐带时区的 ISO-8601 字符串）和 startMs（UTC 毫秒时间戳）之间二选一；
+        结束时间必须在 end 和 endMs 之间二选一，且结束时间晚于开始时间。
+        响应会返回标准化的 startMs / endMs 与空闲房间列表 items，拿到 roomId 与起止毫秒后即可直接调用 create-booking 预订。
+      tags: [rooms]
+      parameters:
+        - name: start
+          in: query
+          required: false
+          description: 开始时间（ISO-8601 字符串，推荐带时区偏移，与 startMs 二选一）
+          schema:
+            type: string
+            example: "2026-12-15T14:00:00+08:00"
+        - name: end
+          in: query
+          required: false
+          description: 结束时间（ISO-8601 字符串，推荐带时区偏移，须晚于开始时间，与 endMs 二选一）
+          schema:
+            type: string
+            example: "2026-12-15T15:00:00+08:00"
+        - name: startMs
+          in: query
+          required: false
+          description: 开始时间（UTC 毫秒时间戳整数，与 start 二选一）
+          schema:
+            type: integer
+            format: int64
+            example: 1765778400000
+        - name: endMs
+          in: query
+          required: false
+          description: 结束时间（UTC 毫秒时间戳整数，须晚于 startMs，与 end 二选一）
+          schema:
+            type: integer
+            format: int64
+            example: 1765782000000
+        - name: minCapacity
+          in: query
+          required: false
+          description: 最低容纳人数，仅返回 capacity >= minCapacity 的会议室
+          schema:
+            type: integer
+            minimum: 1
+            example: 6
+        - name: tag
+          in: query
+          required: false
+          description: 按单个设备标签筛选（精确匹配房间 tags 中的标签名，如 投屏、白板、视频会议）
+          schema:
+            type: string
+            example: "投屏"
+        - name: floor
+          in: query
+          required: false
+          description: 按楼层/位置筛选（如 3F）
+          schema:
+            type: string
+            example: "3F"
+      responses:
+        "200":
+          description: 该时段可用的空闲会议室列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailableRoomsResponse"
+        "400":
+          description: 起止时间缺失或格式非法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /apps/meeting-room/api/bookings:
+    get:
+      operationId: list-bookings
+      summary: 查询会议室预约列表
+      description: >-
+        查询指定日期或时间区间内的会议室预约，支持按「我的预约（mine=1）」、指定会议室（roomId）
+        及是否包含已取消/已释放记录（includeCancelled=1）过滤。
+        日期范围支持 date（YYYY-MM-DD）或成对传 fromMs & toMs；二者都不传时由服务端按默认范围返回。
+        对非本人参与且非管理员可见的私密会议，服务端自动脱敏（masked=true）。
+      tags: [bookings]
+      parameters:
+        - name: date
+          in: query
+          required: false
+          description: 按自然日查询，格式 YYYY-MM-DD（按服务端默认时区或 tzOffset 换算为当日区间）
+          schema:
+            type: string
+            example: "2026-12-15"
+        - name: fromMs
+          in: query
+          required: false
+          description: 自定义查询区间起点（UTC 毫秒时间戳），与 toMs 配合使用
+          schema:
+            type: integer
+            format: int64
+            example: 1765728000000
+        - name: toMs
+          in: query
+          required: false
+          description: 自定义查询区间终点（UTC 毫秒时间戳），与 fromMs 配合使用
+          schema:
+            type: integer
+            format: int64
+            example: 1765814400000
+        - name: roomId
+          in: query
+          required: false
+          description: 仅返回指定会议室的预约（房间 ID 来自 list-rooms）
+          schema:
+            type: integer
+            example: 1
+        - name: mine
+          in: query
+          required: false
+          description: 传 "1" 仅查询与当前用户相关的预约（本人发起或受邀参会）
+          schema:
+            type: string
+            enum: ["0", "1"]
+            example: "1"
+        - name: includeCancelled
+          in: query
+          required: false
+          description: 传 "1" 时包含已取消（cancelled）、已提前结束（ended_early）与自动释放（auto_released）记录
+          schema:
+            type: string
+            enum: ["0", "1"]
+            default: "0"
+            example: "0"
+        - name: tzOffset
+          in: query
+          required: false
+          description: 可选时区偏移分钟数（同 JS Date.getTimezoneOffset()，东八区为 -480），用于配合 date 参数换算自然日边界
+          schema:
+            type: integer
+            example: -480
+      responses:
+        "200":
+          description: 预约列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingListResponse"
+    post:
+      operationId: create-booking
+      summary: 预订会议室（支持单次与周期重复）
+      description: >-
+        为当前用户创建单次或周期重复的会议室预约，并在数据库事务内做并发冲突检查。
+        必填字段为 roomId、title、startMs、endMs；其余字段均有合理默认值。
+        周期重复预订通过 repeat（workdays 每个工作日 / weekly 每周同日）与 repeatCount（1..12）控制：
+        默认原子校验，任一场次冲突即返回 409；若希望自动跳过冲突日期并创建其余场次，可传 skipConflicts=true。
+        因请求体含数组（attendeeIds）与布尔值，CLI 调用建议整体使用 `--data '<json>'` 传入，
+        AI 助手调用时建议将 source 设为 "ai"。
+      tags: [bookings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookingRequest"
+            examples:
+              single:
+                summary: 单次预约示例
+                value:
+                  roomId: 1
+                  title: "产品需求评审"
+                  startMs: 1765778400000
+                  endMs: 1765782000000
+                  attendeeIds: [2, 3]
+                  agenda: "评审 Q1 路线图与迭代排期"
+                  isPrivate: false
+                  remindMinutes: 15
+                  withVideo: false
+                  meetingUrl: ""
+                  repeat: "none"
+                  repeatCount: 1
+                  source: "ai"
+              weeklyRecurring:
+                summary: 每周重复预约示例（跳过冲突场次）
+                value:
+                  roomId: 2
+                  title: "研发周会"
+                  startMs: 1765764000000
+                  endMs: 1765767600000
+                  attendeeIds: [2, 3, 5]
+                  repeat: "weekly"
+                  repeatCount: 4
+                  skipConflicts: true
+                  source: "ai"
+      responses:
+        "201":
+          description: 创建成功，返回首场预约 item、全部已创建场次 items 以及跳过的冲突日期 skippedDates
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateBookingResponse"
+        "400":
+          description: 参数错误（如超出房间开放时间、超过最大单次时长或提前天数限制）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: 该会议室在目标时段已被占用（返回冲突时段信息）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictErrorResponse"
+
+  /apps/meeting-room/api/bookings/{id}:
+    get:
+      operationId: get-booking
+      summary: 获取预约详情
+      description: >-
+        返回指定预约的完整信息（item）以及关联的会议产出记录（artifacts，包含手写笔记、录音、转写文稿与会议纪要）。
+        若该预约为私密会议且当前用户既非管理员、非发起人也非参会人，则返回脱敏后的信息（masked=true）。
+        若 AI 助手需要整理会议纪要或读取转写文稿，请优先调用 `get-meeting-transcript` 获取聚合后的完整上下文。
+      tags: [bookings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 预约 ID（来自 list-bookings 或 create-booking）
+          schema:
+            type: integer
+            example: 42
+      responses:
+        "200":
+          description: 预约详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDetailResponse"
+        "404":
+          description: 预约不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      operationId: update-booking
+      summary: 修改预约信息
+      description: >-
+        修改预约的主题、会议室、起止时间、参会人、议程、私密设置、会前提醒或视频会议链接。
+        仅预约发起人或会议室管理员可操作；修改房间或时间时会在事务内重新校验冲突，
+        保存成功后向相关人员发送变更通知。仅需传入需要变更的字段。
+      tags: [bookings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 预约 ID
+          schema:
+            type: integer
+            example: 42
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateBookingRequest"
+            examples:
+              reschedule:
+                summary: 改期并更新主题
+                value:
+                  title: "产品需求评审（终版）"
+                  startMs: 1765782000000
+                  endMs: 1765785600000
+                  agenda: "补充排期风险评估"
+      responses:
+        "200":
+          description: 修改成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingSingleResponse"
+        "400":
+          description: 参数不合法或预约状态不允许修改
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 无权限（仅发起人或管理员可修改）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 预约不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: 修改后的房间或时段与其他预约冲突
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ConflictErrorResponse"
+
+  /apps/meeting-room/api/bookings/{id}/cancel:
+    post:
+      operationId: cancel-booking
+      summary: 取消预约（支持单场或整组重复系列）
+      description: >-
+        取消指定预约并向发起人/参会人发送取消通知。仅预约发起人或会议室管理员可操作。
+        若该预约属于周期重复预订（seriesId 非空），可通过 scope="series" 一次取消同一系列中所有尚未开始的场次；
+        默认 scope="single" 仅取消当前这一场。
+      tags: [bookings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 预约 ID
+          schema:
+            type: integer
+            example: 42
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelBookingRequest"
+            examples:
+              cancelSingle:
+                summary: 仅取消当前场次
+                value:
+                  scope: "single"
+              cancelSeries:
+                summary: 取消该重复系列中所有未开始场次
+                value:
+                  scope: "series"
+      responses:
+        "200":
+          description: 取消成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelBookingResponse"
+        "403":
+          description: 无权限（仅发起人或管理员可取消）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 预约不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /apps/meeting-room/api/bookings/{id}/end-early:
+    post:
+      operationId: end-booking-early
+      summary: 提前结束进行中的会议并释放房间
+      description: >-
+        将当前正在进行中的预约（status=confirmed 且已到开始时间）立即提前结束：
+        系统把 endMs 收缩为当前时间（且不早于 startMs + 60000），状态更新为 ended_early，
+        剩余时段立刻重新变为可预订状态。仅预约发起人或会议室管理员可操作。
+      tags: [bookings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 正在进行中的预约 ID
+          schema:
+            type: integer
+            example: 42
+      responses:
+        "200":
+          description: 已提前结束并释放会议室
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingSingleResponse"
+        "400":
+          description: 预约尚未开始、已结束或已取消，无法提前结束
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 无权限（仅发起人或管理员可操作）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 预约不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /apps/meeting-room/api/bookings/{id}/checkin:
+    post:
+      operationId: checkin-booking
+      summary: 为会议预约签到
+      description: >-
+        为指定预约完成签到，写入 checkedInAt 与 checkedInBy。
+        当管理员开启了「超时未签到自动释放（防占坑）」规则时，及时签到可避免预约超时被系统自动释放。
+        发起人、受邀参会人或会议室管理员均可执行签到。
+      tags: [bookings]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 预约 ID
+          schema:
+            type: integer
+            example: 42
+      responses:
+        "200":
+          description: 签到成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingSingleResponse"
+        "400":
+          description: 预约状态不允许签到（如已取消或已释放）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 无权限（仅发起人、受邀参会人或管理员可签到）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 预约不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /apps/meeting-room/api/bookings/{id}/context:
+    get:
+      operationId: get-meeting-transcript
+      summary: 获取会议完整上下文（含录音、转写文稿、手写笔记与已有纪要）
+      description: >-
+        获取某场会议的完整上下文信息，供 AI 助手整理会议纪要、总结决策、提取待办或回答会议内容前必调。
+        返回内容包含：预约详情（booking）、会议室信息（room）、该会议下的录音列表（recordings）、
+        按时间顺序合并后的语音转写文稿（transcriptText）、手写会议记录（notes）、
+        已回写的结构化会议纪要（summary）以及整体转写状态（transcriptionStatus）。
+        若 recordings 中存在尚未转写（pending）或转写失败（failed）的音频，AI 助手可接着调用
+        `transcribe-recording`（建议传 waitSeconds=20）触发转写；若已获得转写文稿或手写笔记，
+        整理后可调用 `save-meeting-summary` 回写至预约详情。
+        私密会议仅发起人、受邀参会人与会议室管理员可访问。
+      tags: [minutes]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 预约 ID（来自 list-bookings 或预约详情页链接参数）
+          schema:
+            type: integer
+            example: 42
+      responses:
+        "200":
+          description: 会议完整上下文
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeetingContextResponse"
+        "403":
+          description: 无权限（私密会议仅发起人、受邀参会人与管理员可读取上下文）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 预约不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /apps/meeting-room/api/bookings/{id}/transcribe:
+    post:
+      operationId: transcribe-recording
+      summary: 触发会议录音进入后台语音转写
+      description: >-
+        触发指定会议预约下未转写或转写失败的录音进入后台切片异步语音转写队列。
+        服务端会使用内置 ffmpeg 合并分片并按长度/大小自动切片，通过后台服务令牌复用 DooTask 主程序已配置的 AI 语音模型完成转写。
+        请求体所有字段均为可选：
+        - 不传 `artifactId` 时，默认触发该预约下全部待转写或失败的录音；
+        - 传入 `language`（如 "zh"、"en"）可提高指定语种识别准确率；
+        - 传入 `waitSeconds`（0–25，默认 0）：CLI 或 AI 助手推荐传 `20`，短音频可在本次调用内同步拿到转写完成的文稿；
+          超长音频在等待超时后不会中断转写，而是立即返回 `transcriptionStatus="transcribing"`，稍后再调 `get-meeting-transcript` 获取结果。
+      tags: [minutes]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 预约 ID
+          schema:
+            type: integer
+            example: 42
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TranscribeRecordingRequest"
+            examples:
+              waitShortAudio:
+                summary: 触发转写并同步等待最多 20 秒（推荐 AI 助手使用）
+                value:
+                  language: "zh"
+                  waitSeconds: 20
+              singleArtifact:
+                summary: 指定单条失败录音重试转写
+                value:
+                  artifactId: 108
+                  language: "zh"
+                  waitSeconds: 15
+      responses:
+        "200":
+          description: 已触发或已完成转写，返回当前转写状态与最新文稿（若已完成）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TranscribeRecordingResponse"
+        "400":
+          description: 该会议尚无可转写录音、录音仍在录制中，或主程序尚未配置语音转文字模型
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 无权限触发该会议的录音转写
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 预约或指定录音记录不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /apps/meeting-room/api/bookings/{id}/summary:
+    post:
+      operationId: save-meeting-summary
+      summary: 回写 AI 整理的结构化会议纪要
+      description: >-
+        将 AI 助手整理完成的结构化会议纪要回写并保存到指定预约的详情页中。
+        保存后用户可在「预约详情 → 会议纪要」直接阅读、编辑、将行动项一键转为 DooTask 任务，或通过机器人分享给参会人。
+        重复调用会更新该预约最新的会议纪要内容。
+        因请求体包含数组和嵌套对象（actionItems），CLI 调用建议使用 `--data '<json>'` 整体传入。
+      tags: [minutes]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 预约 ID
+          schema:
+            type: integer
+            example: 42
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveMeetingSummaryRequest"
+            examples:
+              structuredSummary:
+                summary: 回写结构化会议纪要与行动项示例
+                value:
+                  summaryMarkdown: "## 会议概览\n本次评审确认了 Q1 核心功能范围与里程碑时间节点。\n\n## 讨论要点\n- 优先交付会议录音边录边存与后台语音转写闭环。\n- 统一使用主程序配置的语音模型，减少插件重复配置。"
+                  decisions:
+                    - "0.1.0 首版纳入网页录音、上传音频与后台切片转写能力"
+                    - "行动项直接复用 DooTask 任务创建入口实现一键转任务"
+                  openQuestions:
+                    - "是否需要为超长会议（>2 小时）增加分段纪要折叠展示"
+                  actionItems:
+                    - title: "完成后台切片转写 Worker 与重试机制"
+                      ownerName: "李华"
+                      ownerId: 2
+                      dueDate: "2026-12-20"
+                    - title: "补充 0.1.0 OpenAPI 与 AI 知识库文档"
+                      ownerName: "王芳"
+                      ownerId: 3
+                      dueDate: "2026-12-18"
+      responses:
+        "200":
+          description: 会议纪要回写保存成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SaveMeetingSummaryResponse"
+        "400":
+          description: 参数校验失败（如 summaryMarkdown 为空或字段格式非法）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 无权限回写该会议的纪要（需为发起人、受邀参会人或管理员）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 预约不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /apps/meeting-room/api/bookings/{id}/summary/share:
+    post:
+      operationId: share-meeting-summary
+      summary: 通过「会议室」机器人向参会人分享会议纪要
+      description: >-
+        通过「会议室」通知机器人向参会人（以及可选的额外抄送用户）发送本场会议的纪要通知卡片，
+        卡片包含会议主题、关键结论/行动项摘要，点击后直达该预约详情页查看完整纪要。
+        调用前需确保该预约已经保存了会议纪要（可通过 `save-meeting-summary` 写入）。
+      tags: [minutes]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: 预约 ID
+          schema:
+            type: integer
+            example: 42
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareMeetingSummaryRequest"
+            examples:
+              shareToAttendees:
+                summary: 分享给全部参会人
+                value:
+                  includeAttendees: true
+              shareWithExtraUsers:
+                summary: 分享给参会人并额外抄送其他同事
+                value:
+                  includeAttendees: true
+                  extraUserIds: [8, 12]
+      responses:
+        "200":
+          description: 纪要通知卡片发送成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShareMeetingSummaryResponse"
+        "400":
+          description: 该预约尚无已保存的会议纪要，或未指定任何有效接收人
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: 无权限分享该会议的纪要
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: 预约不存在
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+components:
+  schemas:
+    UserProfile:
+      type: object
+      properties:
+        userid:
+          type: integer
+          description: DooTask 用户 ID
+          example: 1
+        nickname:
+          type: string
+          description: 用户昵称
+          example: "张明"
+        email:
+          type: string
+          description: 用户邮箱
+          example: "zhangming@example.com"
+        avatar:
+          type: string
+          description: 用户头像 URL
+        isAdmin:
+          type: boolean
+          description: 是否为会议室插件管理员
+          example: false
+
+    PublicSettings:
+      type: object
+      description: 面向所有用户公开的全局预订规则
+      properties:
+        autoReleaseEnabled:
+          type: boolean
+          description: 是否启用超时未签到自动释放（防占坑），默认 false
+          example: false
+        autoReleaseMinutes:
+          type: integer
+          description: 会议开始后超时多少分钟未签到则自动释放，默认 15
+          example: 15
+        maxDurationMinutes:
+          type: integer
+          description: 单次预订允许的最大时长（分钟），默认 240（4 小时）
+          example: 240
+        maxAdvanceDays:
+          type: integer
+          description: 最长可提前预订天数，默认 30
+          example: 30
+
+    MeResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/UserProfile"
+        settings:
+          $ref: "#/components/schemas/PublicSettings"
+        version:
+          type: string
+          description: 插件当前版本号
+          example: "0.1.0"
+
+    RoomDTO:
+      type: object
+      description: 会议室信息
+      properties:
+        id:
+          type: integer
+          description: 会议室 ID
+          example: 1
+        name:
+          type: string
+          description: 会议室名称
+          example: "竹林 · 301"
+        floor:
+          type: string
+          description: 楼层或位置
+          example: "3F"
+        capacity:
+          type: integer
+          description: 容纳人数
+          example: 8
+        tags:
+          type: array
+          items:
+            type: string
+          description: 设备标签列表
+          example: ["投屏", "白板", "视频会议"]
+        description:
+          type: string
+          description: 会议室简介与使用注意事项
+          example: "支持无线投屏与 4K 视频会议摄像头"
+        imageUrl:
+          type: string
+          description: 会议室实景图 URL（可选）
+        openStart:
+          type: string
+          description: 每日可预订开始时间（HH:MM）
+          example: "08:00"
+        openEnd:
+          type: string
+          description: 每日可预订结束时间（HH:MM）
+          example: "20:00"
+        enabled:
+          type: boolean
+          description: 是否启用（false 表示维护停用）
+          example: true
+        sortOrder:
+          type: integer
+          description: 排序权重（升序）
+          example: 0
+        displayToken:
+          type: string
+          description: 门口平板屏免登录令牌（仅管理员可见，普通用户不返回该字段）
+
+    RoomListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoomDTO"
+
+    AvailableRoomsResponse:
+      type: object
+      properties:
+        startMs:
+          type: integer
+          format: int64
+          description: 标准化后的查询开始时间（UTC 毫秒，可直接传给 create-booking）
+          example: 1765778400000
+        endMs:
+          type: integer
+          format: int64
+          description: 标准化后的查询结束时间（UTC 毫秒，可直接传给 create-booking）
+          example: 1765782000000
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RoomDTO"
+          description: 符合条件且在该时段无冲突的空闲会议室
+
+    BookingDTO:
+      type: object
+      description: 会议室预约记录
+      properties:
+        id:
+          type: integer
+          description: 预约 ID
+          example: 42
+        roomId:
+          type: integer
+          description: 所属会议室 ID
+          example: 1
+        roomName:
+          type: string
+          description: 所属会议室名称（冗余展示字段）
+          example: "竹林 · 301"
+        seriesId:
+          type: string
+          nullable: true
+          description: 周期重复预订组 UUID（单次预约为 null）
+        title:
+          type: string
+          description: 会议主题（私密脱敏时为空字符串）
+          example: "产品需求评审"
+        startMs:
+          type: integer
+          format: int64
+          description: 开始时间（UTC 毫秒）
+          example: 1765778400000
+        endMs:
+          type: integer
+          format: int64
+          description: 结束时间（UTC 毫秒）
+          example: 1765782000000
+        organizerId:
+          type: integer
+          description: 发起人 DooTask userid
+          example: 1
+        organizerName:
+          type: string
+          description: 发起人昵称快照
+          example: "张明"
+        attendeeIds:
+          type: array
+          items:
+            type: integer
+          description: 受邀参会人 userid 列表（私密脱敏时为空数组）
+          example: [2, 3]
+        attendeeNames:
+          type: object
+          additionalProperties:
+            type: string
+          description: 参会人 userid 到姓名的映射快照（私密脱敏时为空对象）
+          example:
+            "2": "李华"
+            "3": "王芳"
+        agenda:
+          type: string
+          description: 会议议程或备注（私密脱敏时为空字符串）
+        isPrivate:
+          type: boolean
+          description: 是否私密会议
+          example: false
+        masked:
+          type: boolean
+          description: 当前响应是否已对调用者做私密脱敏
+          example: false
+        remindMinutes:
+          type: integer
+          description: 会前提醒分钟数（0 表示不提醒）
+          example: 15
+        remindedAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: 已发送会前提醒的时间戳（UTC 毫秒，未发为 null）
+        withVideo:
+          type: boolean
+          description: 是否标记为混合视频会议
+          example: false
+        meetingUrl:
+          type: string
+          description: 关联视频会议链接
+        status:
+          type: string
+          enum: [confirmed, cancelled, ended_early, auto_released]
+          description: >-
+            预约状态：confirmed 已确认、cancelled 已取消、ended_early 已提前结束、
+            auto_released 超时未签到已自动释放
+          example: "confirmed"
+        checkedInAt:
+          type: integer
+          format: int64
+          nullable: true
+          description: 签到时间戳（UTC 毫秒，未签到为 null）
+        checkedInBy:
+          type: integer
+          nullable: true
+          description: 签到人 userid（门口平板屏签到记为 0，未签到为 null）
+        source:
+          type: string
+          enum: [app, display, ai]
+          description: 预约创建来源（app 应用内、display 门口屏快订、ai AI 助手）
+          example: "ai"
+        createdAt:
+          type: integer
+          format: int64
+          description: 创建时间戳（UTC 毫秒）
+        updatedAt:
+          type: integer
+          format: int64
+          description: 更新时间戳（UTC 毫秒）
+
+    ActionItemDTO:
+      type: object
+      description: 会议纪要中的结构化待办行动项
+      required: [title]
+      properties:
+        id:
+          type: string
+          description: 行动项本地唯一标识（可选，由服务端生成或维护）
+          example: "ai-1"
+        title:
+          type: string
+          description: 行动项标题 / 待办任务内容
+          example: "完成后台切片转写 Worker 与重试机制"
+        ownerName:
+          type: string
+          description: 负责人姓名
+          example: "李华"
+        ownerId:
+          type: integer
+          nullable: true
+          description: 负责人 DooTask userid（可选，传入后一键转任务可直接指派）
+          example: 2
+        dueDate:
+          type: string
+          description: 截止日期（建议 YYYY-MM-DD 格式，可选）
+          example: "2026-12-20"
+        taskId:
+          type: integer
+          nullable: true
+          description: 已转为 DooTask 任务后的任务 ID（未转任务时为 null）
+
+    ArtifactDTO:
+      type: object
+      description: 会议产出记录（手写笔记、录音文件、语音转写文稿或结构化会议纪要）
+      properties:
+        id:
+          type: integer
+        bookingId:
+          type: integer
+        kind:
+          type: string
+          enum: [note, recording, transcript, summary]
+        content:
+          type: string
+        audioUrl:
+          type: string
+        actionItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionItemDTO"
+        status:
+          type: string
+          description: 可选处理状态（如录音/转写状态 recording / pending / transcribing / completed / failed）
+        durationSec:
+          type: integer
+          description: 音频时长（秒，仅录音类型）
+        sizeBytes:
+          type: integer
+          description: 音频大小（字节，仅录音类型）
+        mimeType:
+          type: string
+          description: 音频 MIME 类型（仅录音类型）
+        errorMessage:
+          type: string
+          description: 处理失败时的错误原因（如有）
+        createdBy:
+          type: integer
+        createdAt:
+          type: integer
+          format: int64
+        updatedAt:
+          type: integer
+          format: int64
+
+    MeetingRecordingDTO:
+      type: object
+      description: 单条会议录音及其转写状态信息
+      properties:
+        id:
+          type: integer
+          description: 录音 artifact ID（可传给 transcribe-recording 的 artifactId）
+          example: 108
+        audioUrl:
+          type: string
+          description: 录音在线回放地址
+        durationSec:
+          type: integer
+          description: 音频时长（秒）
+          example: 1845
+        sizeBytes:
+          type: integer
+          description: 音频文件大小（字节）
+          example: 14820352
+        mimeType:
+          type: string
+          description: 音频 MIME 类型
+          example: "audio/webm"
+        status:
+          type: string
+          enum: [recording, pending, transcribing, completed, failed]
+          description: >-
+            录音及转写状态：recording 录制中、pending 待转写、transcribing 后台转写中、
+            completed 已完成转写、failed 转写失败
+          example: "completed"
+        transcriptText:
+          type: string
+          description: 该条录音对应的语音转写文本（未完成时为空字符串）
+        errorMessage:
+          type: string
+          description: 转写失败原因（如有）
+        createdBy:
+          type: integer
+        createdAt:
+          type: integer
+          format: int64
+        updatedAt:
+          type: integer
+          format: int64
+
+    MeetingNoteDTO:
+      type: object
+      description: 手写会议记录条目
+      properties:
+        id:
+          type: integer
+        content:
+          type: string
+          description: 手写会议笔记正文（Markdown 或纯文本）
+        createdBy:
+          type: integer
+        createdAt:
+          type: integer
+          format: int64
+        updatedAt:
+          type: integer
+          format: int64
+
+    MeetingSummaryDTO:
+      type: object
+      description: 结构化会议纪要
+      properties:
+        id:
+          type: integer
+          description: 纪要 artifact ID
+        summaryMarkdown:
+          type: string
+          description: 会议纪要 Markdown 正文
+        decisions:
+          type: array
+          items:
+            type: string
+          description: 关键结论列表
+        openQuestions:
+          type: array
+          items:
+            type: string
+          description: 待确认或遗留问题列表
+        actionItems:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActionItemDTO"
+          description: 待办行动项列表
+        updatedBy:
+          type: integer
+          description: 最后更新人 userid
+        updatedAt:
+          type: integer
+          format: int64
+          description: 最后更新时间戳（UTC 毫秒）
+
+    MeetingContextResponse:
+      type: object
+      description: 某场会议的完整上下文，供 AI 助手生成会议纪要与问答使用
+      properties:
+        booking:
+          $ref: "#/components/schemas/BookingDTO"
+        room:
+          $ref: "#/components/schemas/RoomDTO"
+          nullable: true
+        recordings:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeetingRecordingDTO"
+          description: 该会议关联的全部录音记录
+        transcriptText:
+          type: string
+          description: 合并后的完整会议语音转写文稿（无已完成转写时为空字符串）
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeetingNoteDTO"
+          description: 参会人手写的会议笔记列表
+        summary:
+          $ref: "#/components/schemas/MeetingSummaryDTO"
+          nullable: true
+          description: 已有结构化会议纪要（尚未生成时为 null）
+        transcriptionStatus:
+          type: string
+          enum: [none, recording, pending, transcribing, completed, partial, failed]
+          description: >-
+            整体转写状态：none 无录音、recording 录制中、pending 待转写、transcribing 后台转写中、
+            completed 全部转写完成、partial 部分完成、failed 转写失败
+          example: "completed"
+
+    TranscribeRecordingRequest:
+      type: object
+      description: 触发会议录音后台语音转写的可选参数
+      properties:
+        artifactId:
+          type: integer
+          description: 指定某条录音的 artifact ID；省略时自动处理该会议下全部未转写或失败的录音
+          example: 108
+        language:
+          type: string
+          description: 可选语种提示（如 "zh"、"en"），留空由语音模型自动检测
+          example: "zh"
+        waitSeconds:
+          type: integer
+          minimum: 0
+          maximum: 25
+          default: 0
+          description: >-
+            同步等待秒数（范围 0–25，默认 0 立即异步返回）。CLI 或 AI 助手推荐传 20 以等待短音频直接返回文稿；
+            超长音频超出等待窗口后仍会在后台继续切片转写，并立即返回 transcribing 状态。
+          example: 20
+
+    TranscribeRecordingResponse:
+      type: object
+      description: 触发语音转写后的状态响应
+      properties:
+        ok:
+          type: boolean
+          example: true
+        bookingId:
+          type: integer
+          example: 42
+        transcriptionStatus:
+          type: string
+          enum: [pending, transcribing, completed, partial, failed]
+          description: 当前整体转写状态；为 transcribing 时表示后台仍在切片转写，可稍后调用 get-meeting-transcript 查询
+          example: "completed"
+        triggeredCount:
+          type: integer
+          description: 本次入队或处理的录音条数
+          example: 1
+        transcriptText:
+          type: string
+          description: 当短音频在 waitSeconds 内转写完成时直接返回合并后的转写文稿；尚未完成时为空字符串或已有部分文稿
+        recordings:
+          type: array
+          items:
+            $ref: "#/components/schemas/MeetingRecordingDTO"
+          description: 该会议下各条录音的最新转写状态
+
+    SaveMeetingSummaryRequest:
+      type: object
+      description: 回写 AI 整理的结构化会议纪要请求体
+      required: [summaryMarkdown]
+      properties:
+        summaryMarkdown:
+          type: string
+          description: 结构化会议纪要 Markdown 正文（必填）
+        decisions:
+          type: array
+          items:
+            type: string
+          default: []
+          description: 会议达成的关键结论列表
+        openQuestions:
+          type: array
+          items:
+            type: string
+          default: []
+          description: 待确认或需后续跟进的问题列表
+        actionItems:
+          type: array
+          items:
+            type: object
+            required: [title]
+            properties:
+              title:
+                type: string
+                description: 行动项标题 / 待办事项描述（必填）
+                example: "完成后台切片转写 Worker 与重试机制"
+              ownerName:
+                type: string
+                description: 负责人姓名（可选）
+                example: "李华"
+              ownerId:
+                type: integer
+                nullable: true
+                description: 负责人 DooTask userid（可选，便于一键转任务时自动指派）
+                example: 2
+              dueDate:
+                type: string
+                description: 截止日期（建议 YYYY-MM-DD 格式，可选）
+                example: "2026-12-20"
+          default: []
+          description: 待办行动项列表
+
+    SaveMeetingSummaryResponse:
+      type: object
+      description: 会议纪要保存结果
+      properties:
+        ok:
+          type: boolean
+          example: true
+        bookingId:
+          type: integer
+          example: 42
+        summary:
+          $ref: "#/components/schemas/MeetingSummaryDTO"
+
+    ShareMeetingSummaryRequest:
+      type: object
+      description: 通过机器人分享会议纪要的可选参数
+      properties:
+        includeAttendees:
+          type: boolean
+          default: true
+          description: 是否发送给发起人与全部受邀参会人（默认 true）
+          example: true
+        extraUserIds:
+          type: array
+          items:
+            type: integer
+          default: []
+          description: 额外需要抄送纪要卡片的 DooTask userid 列表
+          example: [8, 12]
+
+    ShareMeetingSummaryResponse:
+      type: object
+      description: 会议纪要分享结果
+      properties:
+        ok:
+          type: boolean
+          example: true
+        bookingId:
+          type: integer
+          example: 42
+        recipientIds:
+          type: array
+          items:
+            type: integer
+          description: 实际发送纪要通知卡片的 DooTask userid 列表
+          example: [1, 2, 3]
+        sentCount:
+          type: integer
+          description: 成功投递的接收人数
+          example: 3
+
+    CreateBookingRequest:
+      type: object
+      required: [roomId, title, startMs, endMs]
+      properties:
+        roomId:
+          type: integer
+          description: 目标会议室 ID（来自 list-rooms 或 find-available-rooms）
+          example: 1
+        title:
+          type: string
+          description: 会议主题
+          example: "产品需求评审"
+        startMs:
+          type: integer
+          format: int64
+          description: 开始时间（UTC 毫秒时间戳）
+          example: 1765778400000
+        endMs:
+          type: integer
+          format: int64
+          description: 结束时间（UTC 毫秒时间戳，须晚于 startMs 且不超过全局最大单次时长）
+          example: 1765782000000
+        attendeeIds:
+          type: array
+          items:
+            type: integer
+          description: 受邀参会人的 DooTask userid 列表
+          default: []
+          example: [2, 3]
+        agenda:
+          type: string
+          description: 会议议程或备注
+          default: ""
+          example: "评审 Q1 路线图与排期"
+        isPrivate:
+          type: boolean
+          description: 是否设为私密会议（公共视图对无关人员隐藏主题、议程与参会人）
+          default: false
+          example: false
+        remindMinutes:
+          type: integer
+          minimum: 0
+          description: 会前提醒分钟数，0 表示不提醒，默认 15
+          default: 15
+          example: 15
+        withVideo:
+          type: boolean
+          description: 是否标记为混合视频会议
+          default: false
+          example: false
+        meetingUrl:
+          type: string
+          description: 关联视频会议链接（可选）
+          default: ""
+          example: ""
+        repeat:
+          type: string
+          enum: [none, workdays, weekly]
+          description: 周期重复模式：none 单次、workdays 每个工作日、weekly 每周同日同时段
+          default: "none"
+          example: "none"
+        repeatCount:
+          type: integer
+          minimum: 1
+          maximum: 12
+          description: 周期重复总场次数（1..12，仅 repeat 不为 none 时生效）
+          default: 1
+          example: 1
+        skipConflicts:
+          type: boolean
+          description: 仅周期预订生效：true 跳过冲突日期并创建其余场次；false 遇任一冲突即整批返回 409
+          default: false
+          example: false
+        source:
+          type: string
+          enum: [app, ai]
+          description: 预约创建来源；AI 助手调用建议传 "ai"
+          default: "app"
+          example: "ai"
+
+    UpdateBookingRequest:
+      type: object
+      description: 局部更新预约字段，仅需传入待修改项
+      properties:
+        roomId:
+          type: integer
+          description: 更换后的会议室 ID
+          example: 2
+        title:
+          type: string
+          description: 新的会议主题
+          example: "产品需求评审（调整版）"
+        startMs:
+          type: integer
+          format: int64
+          description: 新的开始时间（UTC 毫秒）
+          example: 1765782000000
+        endMs:
+          type: integer
+          format: int64
+          description: 新的结束时间（UTC 毫秒）
+          example: 1765785600000
+        attendeeIds:
+          type: array
+          items:
+            type: integer
+          description: 更新后的参会人 userid 列表
+          example: [2, 3, 4]
+        agenda:
+          type: string
+          description: 更新后的会议议程/备注
+        isPrivate:
+          type: boolean
+          description: 是否私密会议
+        remindMinutes:
+          type: integer
+          minimum: 0
+          description: 更新后的会前提醒分钟数（0 表示不提醒）
+        withVideo:
+          type: boolean
+          description: 是否标记为混合视频会议
+        meetingUrl:
+          type: string
+          description: 关联视频会议链接
+
+    CancelBookingRequest:
+      type: object
+      properties:
+        scope:
+          type: string
+          enum: [single, series]
+          default: "single"
+          description: 取消范围：single 仅取消当前场次；series 取消同一重复系列中全部尚未开始的场次
+          example: "single"
+
+    BookingListResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookingDTO"
+
+    BookingSingleResponse:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/BookingDTO"
+
+    BookingDetailResponse:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/BookingDTO"
+        artifacts:
+          type: array
+          items:
+            $ref: "#/components/schemas/ArtifactDTO"
+
+    CreateBookingResponse:
+      type: object
+      properties:
+        item:
+          $ref: "#/components/schemas/BookingDTO"
+          description: 首场创建成功的预约记录
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BookingDTO"
+          description: 本次创建的全部预约记录（单次预订时长度为 1）
+        skippedDates:
+          type: array
+          items:
+            type: string
+          description: 周期预订启用 skipConflicts=true 时被跳过的冲突日期列表（YYYY-MM-DD）
+          example: []
+
+    CancelBookingResponse:
+      type: object
+      properties:
+        ok:
+          type: boolean
+          example: true
+        item:
+          $ref: "#/components/schemas/BookingDTO"
+        cancelledCount:
+          type: integer
+          description: 本次实际取消的预约场次数
+          example: 1
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          description: 可读的错误说明
+          example: "无权修改他人的会议室预约"
+        code:
+          type: string
+          description: 机器可读错误码（可选）
+        details:
+          description: 附加错误详情（可选）
+
+    ConflictErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: "该会议室在所选时段已被占用"
+        code:
+          type: string
+          example: "BOOKING_CONFLICT"
+        conflict:
+          type: object
+          description: 与当前请求冲突的既有预约时段信息
+          properties:
+            id:
+              type: integer
+            roomId:
+              type: integer
+            startMs:
+              type: integer
+              format: int64
+            endMs:
+              type: integer
+              format: int64
+            title:
+              type: string
+              description: 冲突预约的主题（若对方为私密会议则脱敏）

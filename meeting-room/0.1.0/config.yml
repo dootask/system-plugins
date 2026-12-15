@@ -1,0 +1,74 @@
+require_version:
+  version: ">= 1.12.0"
+  reason:
+    en: "Requires DooTask 1.12.0+ app window, app token, and plugin speech-to-text transcription capabilities"
+    zh: "需要主程序 1.12.0+ 应用窗口、应用令牌及插件语音转写能力"
+
+permissions:
+  - users/lists # 管理员名单留空时识别系统管理员
+  - users/bot/list # 查找或创建「会议室」通知机器人
+  - users/bot/edit
+  - dialog/open/user # 向机器人获取通知令牌
+  - dialog/msg/sendtext
+  - dialog/msg/list
+  - dialog/msg/sendbot # 发送会议室预约、提醒与纪要分享卡片
+  - apps/ai/capabilities # 查询主程序 AI 助手与语音转写模型可用状态
+  - apps/ai/transcribe # 复用主程序语音模型执行会议音频转文字
+
+# 后台异步转写 Worker 使用 dts_ 服务令牌调用的主程序接口
+service_permissions:
+  - apps/ai/capabilities # 后台检查主程序语音转写能力是否就绪
+  - apps/ai/transcribe # 后台异步切片转写会议录音音频
+
+fields:
+  - name: MEETING_ROOM_ADMIN_USER_IDS
+    label:
+      en: Administrator
+      zh: 管理员
+    placeholder:
+      en: Select users who can manage meeting rooms
+      zh: 选择可管理会议室与预订规则的用户
+    description:
+      en: Leave empty to let DooTask administrators act as admins. Restart the app after changing.
+      zh: 留空时由 DooTask 系统管理员担任管理员；修改后需重启应用生效
+    type: user_select
+  - name: MEETING_ROOM_SKIP_SEED
+    label:
+      en: Sample Rooms
+      zh: 示例会议室
+    description:
+      en: Only takes effect on first startup when no rooms exist.
+      zh: 仅在首次启动且尚无会议室时生效
+    type: select
+    options:
+      - label:
+          en: Create sample meeting rooms
+          zh: 创建示例会议室
+        value: "false"
+      - label:
+          en: Start with empty room list
+          zh: 不创建示例数据
+        value: "true"
+    default: "false"
+
+menu_items:
+  - key: home
+    location: application
+    label:
+      en: Meeting Rooms
+      zh: 会议室
+    url: "apps/meeting-room/?theme={system_theme}&lang={system_lang}"
+    chrome: immersive
+  - key: detail
+    label:
+      en: Booking Details
+      zh: 预约详情
+    url: "apps/meeting-room/bookings?theme={system_theme}&lang={system_lang}"
+    chrome: immersive
+
+openapi:
+  file: ./openapi.yaml
+  service: meeting-room
+  port: 3000
+
+knowledge_base: ./ai-kb

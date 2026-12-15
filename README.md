@@ -16,6 +16,7 @@ DooTask 全部**系统插件**的统一仓库。每个插件一个顶层目录�
 | `okr` | 构建镜像 | OKR 目标管理（Go+Vue3，`dootask/okr`） |
 | `face` | 构建镜像 | 人脸签到（Go，`dootask/face`） |
 | `minder` | 构建镜像 | 思维导图（Vue，`dootask/minder`） |
+| `meeting-room` | 构建镜像 | 会议室（预订、门口屏与 AI 会议纪要，TanStack Start + SQLite，`dootask/meeting-room`） |
 
 三种类型：
 

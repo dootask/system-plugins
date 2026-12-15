@@ -1,0 +1,21 @@
+name:
+    en: Meeting Rooms
+    zh: 会议室
+description:
+    en: Minimalist meeting room booking with real-time timeline, conflict prevention, door displays, meeting recording, background AI transcription and structured minutes.
+    zh: 极简高效的会议室预订插件，支持实时时间轴、防冲突预订、门口屏、会议录音转写与 AI 纪要闭环。
+author: DooTask
+website: https://www.dootask.com/
+tags:
+    - 会议室
+    - 预订
+    - meeting
+    - room
+knowledge_base: ./ai-kb
+openapi:
+    file: ./openapi.yaml
+    service: meeting-room
+    port: 3000
+categories:
+    - collaboration
+    - productivity

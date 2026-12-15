@@ -1,0 +1,636 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* 对齐 DooTask 主程序主题 token（浅/深双套），靠色块分层、去重边框与重阴影 */
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Helvetica Neue',
+    'Hiragino Sans GB', 'Microsoft YaHei', Arial, sans-serif;
+  color-scheme: light;
+  --radius: 0.625rem;
+
+  /* 胶囊与安全区变量：由 lib/host-layout.ts 根据 DooTask SDK 推送实时写入，严禁使用 env(safe-area-inset-*) */
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+  --safe-area-top: 0px;
+  --safe-area-bottom: 0px;
+  --overlay-top: 0px;
+  --capsule-top: 12px;
+  --capsule-right: 16px;
+  --capsule-width: 0px;
+  --capsule-height: 32px;
+  --capsule-inset: 16px;
+  --drawer-capsule-top: 16px;
+  --drawer-capsule-inset: 20px;
+
+  /* 画布与分层表面 */
+  --canvas: #ffffff;
+  --block: #f7f8fa;
+  --block-2: #f0f2f5;
+  --block-hover: #f0f1f4;
+  --segment: #ffffff;
+  --surface: #ffffff;
+  --overlay: #ffffff;
+  --mask: rgba(0, 0, 0, 0.36);
+
+  /* 半透明填充 */
+  --fill: rgba(8, 20, 56, 0.06);
+  --fill-hover: rgba(8, 20, 56, 0.09);
+  --fill-subtle: rgba(8, 20, 56, 0.035);
+  --fill-pressed: rgba(8, 20, 56, 0.12);
+  --fill-button: rgba(8, 20, 56, 0.08);
+  --fill-button-hover: rgba(8, 20, 56, 0.12);
+  --fill-strong: rgba(8, 20, 56, 0.16);
+  --separator: rgba(8, 20, 56, 0.06);
+
+  /* 文字色阶 */
+  --text: #1f2329;
+  --text-2: #646a73;
+  --text-3: #8f959e;
+  --text-4: #bbbfc4;
+
+  /* 语义色（主色为 DooTask 主题绿） */
+  --brand: #84c56a;
+  --brand-hover: #73b659;
+  --brand-pressed: #67a64f;
+  --primary-text: #347d1a;
+  --primary-soft: rgba(132, 197, 106, 0.15);
+  --primary-soft-hover: rgba(132, 197, 106, 0.24);
+
+  --warning: #f5a524;
+  --warning-text: #a05e00;
+  --warning-soft: rgba(245, 165, 36, 0.14);
+
+  --danger: #f04a4a;
+  --danger-hover: #f26565;
+  --danger-text: #d12c32;
+  --danger-soft: rgba(240, 74, 74, 0.1);
+
+  --info: #2f7ae5;
+  --info-text: #1c6bd5;
+  --info-soft: rgba(47, 122, 229, 0.1);
+  --link: #1c6bd5;
+
+  --ai-soft: rgba(124, 92, 250, 0.1);
+  --ai-text: #6246ea;
+
+  --input-border-hover: rgba(132, 197, 106, 0.72);
+  --input-border-focus: #84c56a;
+  --overlay-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
+  --drawer-shadow: -8px 0 30px rgba(0, 0, 0, 0.12);
+  --segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+
+  /* shadcn 语义映射 */
+  --background: var(--canvas);
+  --foreground: var(--text);
+  --card: var(--block);
+  --card-foreground: var(--text);
+  --popover: var(--overlay);
+  --popover-foreground: var(--text);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --secondary: var(--fill-button);
+  --secondary-foreground: var(--text);
+  --muted: var(--fill);
+  --muted-foreground: var(--text-2);
+  --accent: var(--fill);
+  --accent-foreground: var(--text);
+  --destructive: var(--danger);
+  --destructive-foreground: #ffffff;
+  --border: var(--separator);
+  --input: var(--fill);
+  --ring: var(--input-border-focus);
+}
+
+.dark {
+  color-scheme: dark;
+  --canvas: #0f0f11;
+  --block: #1c1c1e;
+  --block-2: #242426;
+  --block-hover: #242426;
+  --segment: #3a3a3c;
+  --surface: #1c1c1e;
+  --overlay: #2c2c2e;
+  --mask: rgba(0, 0, 0, 0.58);
+
+  --fill: rgba(255, 255, 255, 0.08);
+  --fill-hover: rgba(255, 255, 255, 0.13);
+  --fill-subtle: rgba(255, 255, 255, 0.04);
+  --fill-pressed: rgba(255, 255, 255, 0.16);
+  --fill-button: rgba(255, 255, 255, 0.11);
+  --fill-button-hover: rgba(255, 255, 255, 0.16);
+  --fill-strong: rgba(255, 255, 255, 0.2);
+  --separator: rgba(255, 255, 255, 0.07);
+
+  --text: #f2f2f2;
+  --text-2: #aeaeb2;
+  --text-3: #8e8e93;
+  --text-4: #5c5c60;
+
+  --brand: #5e9e48;
+  --brand-hover: #6caf54;
+  --brand-pressed: #538d3f;
+  --primary-text: #9ad682;
+  --primary-soft: rgba(132, 197, 106, 0.18);
+  --primary-soft-hover: rgba(132, 197, 106, 0.28);
+
+  --warning: #c98419;
+  --warning-text: #ffb340;
+  --warning-soft: rgba(255, 179, 64, 0.15);
+
+  --danger: #d9473f;
+  --danger-hover: #e5534b;
+  --danger-text: #ff7a72;
+  --danger-soft: rgba(240, 74, 74, 0.16);
+
+  --info: #3b82e8;
+  --info-text: #6aa6f5;
+  --info-soft: rgba(106, 166, 245, 0.16);
+  --link: #6aa6f5;
+
+  --ai-soft: rgba(155, 135, 255, 0.16);
+  --ai-text: #b7a4ff;
+
+  --input-border-hover: rgba(132, 197, 106, 0.6);
+  --input-border-focus: #5e9e48;
+  --overlay-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --drawer-shadow: -10px 0 36px rgba(0, 0, 0, 0.55);
+  --segment-shadow: none;
+}
+
+@theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-canvas: var(--canvas);
+  --color-block: var(--block);
+  --color-block-2: var(--block-2);
+  --color-block-hover: var(--block-hover);
+  --color-segment: var(--segment);
+  --color-surface: var(--surface);
+  --color-overlay: var(--overlay);
+  --color-mask: var(--mask);
+  --color-fill: var(--fill);
+  --color-fill-hover: var(--fill-hover);
+  --color-fill-subtle: var(--fill-subtle);
+  --color-fill-pressed: var(--fill-pressed);
+  --color-fill-button: var(--fill-button);
+  --color-fill-button-hover: var(--fill-button-hover);
+  --color-fill-strong: var(--fill-strong);
+  --color-separator: var(--separator);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-text-4: var(--text-4);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-pressed: var(--brand-pressed);
+  --color-primary-text: var(--primary-text);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-hover: var(--primary-soft-hover);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-hover: var(--danger-hover);
+  --color-danger-text: var(--danger-text);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-text: var(--info-text);
+  --color-info-soft: var(--info-soft);
+  --color-ai-soft: var(--ai-soft);
+  --color-ai-text: var(--ai-text);
+  --color-link: var(--link);
+  --shadow-overlay: var(--overlay-shadow);
+  --shadow-segment: var(--segment-shadow);
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+    border-color: var(--separator);
+  }
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+  }
+  /* body 保持透明以透出 DooTask 主程序画布 */
+  body {
+    background: transparent;
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* 顶栏：与 DooTask 胶囊严格同中线，右侧自动让出胶囊 + 12px */
+.mr-app-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-top: var(--capsule-top);
+  padding-bottom: 10px;
+  padding-left: 16px;
+  padding-right: var(--capsule-inset);
+  min-height: calc(var(--capsule-top) + var(--capsule-height) + 10px);
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .mr-app-header {
+    padding-left: 24px;
+    padding-bottom: 12px;
+    min-height: calc(var(--capsule-top) + var(--capsule-height) + 12px);
+  }
+}
+
+/* 抽屉头：左侧关按钮、与胶囊同中线、右侧避让胶囊 */
+.mr-drawer-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-top: var(--capsule-top);
+  padding-bottom: 10px;
+  padding-left: 12px;
+  padding-right: var(--capsule-inset);
+  min-height: calc(var(--capsule-top) + var(--capsule-height) + 10px);
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .mr-drawer-header {
+    padding-top: var(--drawer-capsule-top);
+    padding-bottom: 12px;
+    padding-left: 16px;
+    padding-right: var(--drawer-capsule-inset);
+    min-height: calc(var(--drawer-capsule-top) + var(--capsule-height) + 12px);
+  }
+}
+
+/* 移动端底部安全区留白 */
+.mr-safe-bottom-pad {
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+
+.mr-scroll-safe-bottom {
+  padding-bottom: calc(24px + var(--safe-bottom));
+}
+
+/* 控件基础样式（对齐主程序：无边框填充底，聚焦主色描边；顶层声明避免 Tailwind v4 剔除） */
+.mr-field-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 40px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  background-color: var(--fill);
+  color: var(--text);
+  padding: 0 12px;
+  font-size: 16px;
+  outline: none;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+/* 下拉框：隐藏原生贴边箭头，统一使用带呼吸间距的自定义圆润箭头 */
+select.mr-field-input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 32px;
+  cursor: pointer;
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+  background-size: 14px 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+.dark select.mr-field-input {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* iOS WebKit 日期/时间原生控件防溢出与左对齐 */
+input[type='date'].mr-field-input,
+input[type='time'].mr-field-input {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  inline-size: 100%;
+  line-height: 37px;
+}
+
+input[type='date'].mr-field-input::-webkit-date-and-time-value,
+input[type='time'].mr-field-input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+/* 紧凑定宽变体：用于全局规则与重复次数等行内右侧下拉框，避免被 width: 100% 撑爆 */
+.mr-field-input.compact {
+  width: 108px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+select.mr-field-input.compact {
+  padding: 0 30px 0 12px;
+  background-position: right 10px center;
+}
+
+/* 紧凑自适应变体：用于行内 flex-1 输入框 */
+.mr-field-input.compact-flex {
+  width: auto;
+  flex: 1 1 0%;
+  height: 34px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+/* 窄内边距变体：用于开放时段双时间框 */
+.mr-field-input.tight {
+  padding: 0 8px;
+}
+
+@media (min-width: 768px) {
+  .mr-field-input {
+    height: 36px;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+
+  .mr-field-input.compact,
+  .mr-field-input.compact-flex {
+    height: 32px;
+  }
+
+  input[type='date'].mr-field-input,
+  input[type='time'].mr-field-input {
+    line-height: 33px;
+  }
+}
+
+.mr-field-input:focus {
+  border-color: var(--input-border-focus);
+  background-color: var(--canvas);
+}
+
+.mr-field-input.hero {
+  height: 46px;
+  font-size: 16px;
+  font-weight: 500;
+  background-color: var(--block);
+}
+
+@media (min-width: 768px) {
+  .mr-field-input.hero {
+    height: 44px;
+  }
+}
+
+.mr-field-input.hero:focus {
+  background-color: var(--canvas);
+}
+
+.mr-field-textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 78px;
+  border-radius: 10px;
+  border: 1.5px solid transparent;
+  background: var(--fill);
+  color: var(--text);
+  padding: 9px 12px;
+  font-size: 15px;
+  outline: none;
+  resize: vertical;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+@media (min-width: 768px) {
+  .mr-field-textarea {
+    border-radius: 8px;
+    font-size: 14px;
+  }
+}
+
+.mr-field-textarea:focus {
+  border-color: var(--input-border-focus);
+  background: var(--canvas);
+}
+
+@media (hover: hover) {
+  .mr-field-input:hover:not(:focus),
+  .mr-field-textarea:hover:not(:focus) {
+    border-color: var(--input-border-hover);
+  }
+  .mr-hover-fill:hover {
+    background: var(--fill-hover);
+  }
+  .mr-hover-block:hover {
+    background: var(--block-hover);
+  }
+  .mr-hover-primary:hover {
+    background: var(--brand-hover);
+  }
+  .mr-hover-primary-soft:hover {
+    background: var(--primary-soft-hover);
+  }
+  .mr-tl-slot:hover {
+    background: var(--primary-soft);
+  }
+  .mr-tl-slot:hover .mr-tl-slot-hint {
+    opacity: 0.94;
+  }
+  .mr-bk-block:hover {
+    transform: translateY(-1px);
+  }
+}
+
+/* 时间轴空白格 hover 提示（默认隐藏，仅可悬停设备显示） */
+.mr-tl-slot-hint {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+/* 桌面端拖拽框选时段时隐藏普通方格 hover 浮层，避免视觉干扰 */
+.mr-tl-dragging .mr-tl-slot:hover {
+  background: transparent;
+}
+.mr-tl-dragging .mr-tl-slot:hover .mr-tl-slot-hint {
+  opacity: 0;
+}
+
+/* 开关组件 */
+.mr-switch {
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  background: var(--fill-strong);
+  position: relative;
+  border: 0;
+  flex-shrink: 0;
+  transition: background-color 150ms ease;
+}
+
+.mr-switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform 150ms ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.mr-switch[aria-checked='true'] {
+  background: var(--brand);
+}
+
+.mr-switch[aria-checked='true']::after {
+  transform: translateX(16px);
+}
+
+/* 骨架色块：前 280ms 静默，数据快时无闪烁 */
+@utility animate-bone {
+  animation:
+    bone-in 200ms ease-out 280ms both,
+    bone-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) 480ms infinite;
+}
+
+@keyframes bone-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes bone-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes drawerSlideIn {
+  from {
+    transform: translateX(24px);
+    opacity: 0.72;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+@keyframes fadeInFast {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.mr-animate-fade {
+  animation: fadeInFast 150ms ease both;
+}
+
+.mr-animate-drawer {
+  animation: drawerSlideIn 180ms ease both;
+}
+
+/* 抽屉开合双向平滑过渡（与 DooTask 胶囊 220ms 减速曲线同频） */
+.mr-drawer-backdrop {
+  opacity: 0;
+  transition: opacity 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.mr-drawer-backdrop[data-state='open'] {
+  opacity: 1;
+}
+
+.mr-drawer-panel {
+  transform: translateX(100%);
+  opacity: 0.92;
+  transition:
+    transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform, opacity;
+}
+.mr-drawer-panel[data-state='open'] {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-drawer-backdrop,
+  .mr-drawer-panel {
+    transition: none;
+  }
+}
+
+/* 录音脉冲圆点与内置音频播放器防溢出样式（顶层 CSS，避免 Tailwind v4 剔除） */
+@keyframes mrRecPulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.42;
+    transform: scale(0.86);
+  }
+}
+
+.mr-rec-dot {
+  animation: mrRecPulse 1.3s ease-in-out infinite;
+}
+
+.mr-audio-player {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 36px;
+  border-radius: 8px;
+}
