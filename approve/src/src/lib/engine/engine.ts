@@ -55,6 +55,7 @@ class Engine implements ApprovalEngine {
     defId: number,
     formData: Record<string, unknown>,
     starter: Starter,
+    title?: string,
   ): number {
     const db = getDb()
     const tx = db.transaction((): number => {
@@ -71,10 +72,15 @@ class Engine implements ApprovalEngine {
       }
       const seq = expandFlow(root, ctx)
 
+      const resolvedTitle =
+        normalizeTitle(title) ||
+        normalizeTitle(formData.title) ||
+        def.name
+
       const inst = createInst({
         def_id: def.id,
         def_version: def.version,
-        title: (formData.title as string) || def.name,
+        title: resolvedTitle,
         form_data: JSON.stringify(formData),
         initiator_id: starter.userId,
         dept_id: starter.deptId ?? null,
@@ -191,19 +197,24 @@ class Engine implements ApprovalEngine {
   }
 
   /**
-   * 退回后由发起人改表单重新提交续审（M2 扩展，超出 M1 接口签名）。
+   * 退回或撤回后由发起人改表单/标题重新提交续审（M2 扩展，超出 M1 接口签名）。
    * 用新 formData 重新展开 node_sequence（条件可能重新求值），从 start 之后续推。
    */
   resubmit(
     instId: number,
     formData: Record<string, unknown> | undefined,
+    title?: string,
   ): void {
     const db = getDb()
     db.transaction(() => {
       const row = getInst(instId)
       if (!row) throw new EngineError('engine.instNotFound')
-      if (row.state !== InstState.pending)
+      if (
+        row.state !== InstState.pending &&
+        row.state !== InstState.withdrawn
+      ) {
         throw new EngineError('engine.resubmitReturnedOnly')
+      }
       const def = getDef(row.def_id)
       if (!def) throw new EngineError('engine.defNotFound')
       const fd =
@@ -216,19 +227,25 @@ class Engine implements ApprovalEngine {
         resolveLeader: this.deps.resolveLeader,
         resolveRole: this.deps.resolveRole,
       })
+      const nextTitle = normalizeTitle(title)
       updateInst(instId, {
+        ...(nextTitle ? { title: nextTitle } : {}),
         form_data: JSON.stringify(fd),
         node_sequence: JSON.stringify(seq),
         cur_node_seq_idx: 0,
         cur_node_id: seq[0]?.nodeId ?? null,
         state: InstState.running,
         status: 'running',
+        finished_at: null,
       })
       addEvent({
         inst_id: instId,
         actor_id: row.initiator_id,
         action: 'submit',
-        remark: '退回后重新提交',
+        remark:
+          row.state === InstState.withdrawn
+            ? '撤回后重新提交'
+            : '退回后重新提交',
       })
       const fresh = getInst(instId)!
       this.settleFrom(fresh, seq, 1)
@@ -634,6 +651,11 @@ function actorRowToObj(a: ProcActorRow): Actor {
     isSystem: a.is_system === 1,
     createdAt: a.created_at,
   }
+}
+
+function normalizeTitle(v: unknown): string {
+  if (typeof v !== 'string') return ''
+  return v.trim().slice(0, 200)
 }
 
 function now(): string {

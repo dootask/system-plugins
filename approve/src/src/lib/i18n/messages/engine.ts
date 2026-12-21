@@ -25,8 +25,8 @@ export const engine = {
     en: 'Only approved requests can be archived',
   },
   'engine.resubmitReturnedOnly': {
-    zh: '仅退回待发起人修改的单可重新提交',
-    en: 'Only requests returned for revision can be resubmitted',
+    zh: '仅退回或已撤回的审批单可重新提交',
+    en: 'Only returned or withdrawn requests can be resubmitted',
   },
   'engine.defNotFound': {
     zh: '流程定义不存在',

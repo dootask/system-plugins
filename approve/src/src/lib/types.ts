@@ -26,6 +26,8 @@ export interface UserLite {
   email?: string
   /** 头像地址（主程序 userimg，可能为空）。 */
   avatar?: string
+  /** 未从主程序解析到真实用户信息时的兜底占位标记；前后端均不缓存该结果。 */
+  fallback?: boolean
 }
 
 /**

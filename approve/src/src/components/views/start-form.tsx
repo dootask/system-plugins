@@ -10,6 +10,8 @@ import {
 } from '#/lib/form'
 import { useDraft } from '#/lib/draft'
 import { Button } from '#/components/ui/button'
+import { Input } from '#/components/ui/input'
+import { Label } from '#/components/ui/label'
 import {
   Bone,
   DraftNotice,
@@ -39,6 +41,7 @@ export function StartForm({
   const navigate = useNavigate()
   const back = backTo || '/'
   const [detail, setDetail] = useState<DefDetail | null>(null)
+  const [title, setTitle] = useState('')
   const [value, setValue] = useState<Record<string, unknown>>({})
   const [errors, setErrors] = useState<FormErrors>({})
   const [loading, setLoading] = useState(true)
@@ -50,6 +53,7 @@ export function StartForm({
     api<DefDetail>(`/defs/${defId}`)
       .then((d) => {
         setDetail(d)
+        setTitle(d.name)
         setValue(initialFormValue(d.form_schema))
       })
       .catch((e) =>
@@ -59,14 +63,34 @@ export function StartForm({
   }, [defId])
 
   const pristine = useMemo(
-    () => (detail ? initialFormValue(detail.form_schema) : {}),
+    () => ({
+      title: detail?.name ?? '',
+      value: detail ? initialFormValue(detail.form_schema) : {},
+    }),
     [detail],
   )
+  const draftValue = useMemo(() => ({ title, value }), [title, value])
   const draft = useDraft(
     detail ? `start:${detail.id}` : null,
-    value,
+    draftValue,
     pristine,
-    (saved) => detail && setValue(fitFormValue(detail.form_schema, saved)),
+    (saved) => {
+      if (!detail) return
+      const s = saved as
+        | { title?: unknown; value?: Record<string, unknown> }
+        | Record<string, unknown>
+      if (
+        typeof s === 'object' &&
+        'value' in s &&
+        s.value &&
+        typeof s.value === 'object'
+      ) {
+        if (typeof s.title === 'string') setTitle(s.title)
+        setValue(fitFormValue(detail.form_schema, s.value))
+      } else {
+        setValue(fitFormValue(detail.form_schema, saved))
+      }
+    },
   )
 
   async function submit() {
@@ -84,6 +108,7 @@ export function StartForm({
         method: 'POST',
         json: {
           defId: detail.id,
+          title: title.trim() || detail.name,
           formData: dropBlankRows(detail.form_schema, value),
         },
       })
@@ -142,8 +167,26 @@ export function StartForm({
       ) : detail ? (
         <div className="space-y-5">
           {draft.restored ? (
-            <DraftNotice onClear={() => setValue(pristine)} />
+            <DraftNotice
+              onClear={() => {
+                setTitle(pristine.title)
+                setValue(pristine.value)
+              }}
+            />
           ) : null}
+          <div className="space-y-1.5">
+            <Label htmlFor="start-approval-title">
+              {t('startForm.titleLabel')}
+            </Label>
+            <Input
+              id="start-approval-title"
+              value={title}
+              maxLength={200}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={t('startForm.titlePlaceholder')}
+              disabled={submitting}
+            />
+          </div>
           <FormRenderer
             schema={detail.form_schema}
             value={value}

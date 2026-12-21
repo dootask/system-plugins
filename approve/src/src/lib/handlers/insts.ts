@@ -49,13 +49,14 @@ export function instSummary(row: ProcInstRow) {
   }
 }
 
-/** POST /api/insts → 发起：{ defId, formData }。validateForm 兜底后 engine.start。 */
+/** POST /api/insts → 发起：{ defId, title?, formData }。validateForm 兜底后 engine.start。 */
 export async function createInstHandler(request: Request): Promise<Response> {
   const t = serverT(request)
   const auth = await requireUser(request)
   if (auth instanceof Response) return auth
   const body = await readJson<{
     defId?: number
+    title?: string
     formData?: Record<string, unknown>
   }>(request)
   if (!body || !body.defId) return badRequest(t('server.err.missingDefIdParam'))
@@ -86,10 +87,15 @@ export async function createInstHandler(request: Request): Promise<Response> {
   const engine = createEngine(deps)
   let id: number
   try {
-    id = engine.start(def.id, formData, {
-      userId: auth.userId,
-      deptId,
-    })
+    id = engine.start(
+      def.id,
+      formData,
+      {
+        userId: auth.userId,
+        deptId,
+      },
+      body.title,
+    )
   } catch (e) {
     return badRequest(
       e instanceof EngineError

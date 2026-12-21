@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { AlertCircle, Check, ImagePlus, Loader2, Trash2, X } from 'lucide-react'
@@ -17,9 +17,11 @@ import { VoidApproval } from './void-approval'
 import { pickUsers } from '#/lib/form/picker'
 import { useUsers } from '#/lib/use-users'
 import { useDraft } from '#/lib/draft'
-import { fitFormValue } from '#/lib/form'
+import { dropBlankRows, fitFormValue, validateForm } from '#/lib/form'
 import { UserAvatar, UserChip } from '#/components/ui/user-chip'
 import { Button } from '#/components/ui/button'
+import { Input } from '#/components/ui/input'
+import { Label } from '#/components/ui/label'
 import { Textarea } from '#/components/ui/textarea'
 import { Badge } from '#/components/ui/badge'
 import { Alert, AlertDescription } from '#/components/ui/alert'
@@ -34,7 +36,7 @@ import {
   SubPageBreadcrumb,
   formatTime,
 } from '#/components/ui/misc'
-import type { FileValue } from '#/lib/form/types'
+import type { FileValue, FormErrors } from '#/lib/form/types'
 import type {
   CommentImage,
   InstDetail as InstDetailData,
@@ -45,6 +47,7 @@ import type {
 // 引擎运行态：0待审(退回待修改)/1审批中/2通过/3拒绝/4撤回/5作废。
 const STATE_RUNNING = 1
 const STATE_RETURNED = 0
+const STATE_WITHDRAWN = 4
 
 const EMPTY_COMMENT: { comment: string; images: Array<FileValue> } = {
   comment: '',
@@ -141,28 +144,60 @@ export function InstDetailView({
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  // 退回后发起人改表单续提交。
+  // 退回或撤回后发起人改表单/标题续提交。
+  const [editTitle, setEditTitle] = useState('')
   const [editValue, setEditValue] = useState<Record<string, unknown>>({})
+  const [editErrors, setEditErrors] = useState<FormErrors>({})
 
-  // 草稿：审批意见和图片；退回后改的表单
+  // 草稿：审批意见和图片；退回/撤回后改的表单与标题
   useDraft(`comment:${instId}`, { comment, images }, EMPTY_COMMENT, (saved) => {
     setComment(saved.comment)
     setImages(saved.images)
   })
   const resubmitting =
-    !!data?.is_initiator && data.inst.state === STATE_RETURNED
+    !!data?.is_initiator &&
+    (data.inst.state === STATE_RETURNED || data.inst.state === STATE_WITHDRAWN)
+  const editPristine = useMemo(
+    () => ({
+      title: data?.inst.title ?? '',
+      value: data?.form_data ?? {},
+    }),
+    [data],
+  )
+  const editDraftValue = useMemo(
+    () => ({ title: editTitle, value: editValue }),
+    [editTitle, editValue],
+  )
   const editDraft = useDraft(
     resubmitting ? `resubmit:${instId}` : null,
-    editValue,
-    data?.form_data ?? {},
-    (saved) => data && setEditValue(fitFormValue(data.form_schema, saved)),
+    editDraftValue,
+    editPristine,
+    (saved) => {
+      if (!data) return
+      const s = saved as
+        | { title?: unknown; value?: Record<string, unknown> }
+        | Record<string, unknown>
+      if (
+        typeof s === 'object' &&
+        'value' in s &&
+        s.value &&
+        typeof s.value === 'object'
+      ) {
+        if (typeof s.title === 'string') setEditTitle(s.title)
+        setEditValue(fitFormValue(data.form_schema, s.value))
+      } else {
+        setEditValue(fitFormValue(data.form_schema, saved))
+      }
+    },
   )
 
   async function load() {
     try {
       const d = await api<InstDetailData>(`/insts/${instId}`)
       setData(d)
+      setEditTitle(d.inst.title)
       setEditValue(d.form_data)
+      setEditErrors({})
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('detail.loadFailed'))
     } finally {
@@ -175,12 +210,13 @@ export function InstDetailView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [instId])
 
-  // 收集所有出现过的用户 id 供昵称解析。
+  // 收集所有出现过的用户 id 供昵称解析（含流程进度中尚未到达节点的审批人/抄送人）。
   const userIds = data
     ? [
         data.inst.initiator_id,
         ...data.actors.map((a) => a.userid),
         ...data.events.map((e) => e.actor_id),
+        ...data.flow.flatMap((n) => n.approverIds),
       ]
     : []
   const userOf = useUsers(userIds)
@@ -305,12 +341,26 @@ export function InstDetailView({
   }
 
   async function resubmit(): Promise<void> {
+    if (!data) return
+    const { valid, errors: errs } = validateForm(
+      data.form_schema,
+      editValue,
+      t,
+    )
+    if (!valid) {
+      setEditErrors(errs)
+      return
+    }
+    setEditErrors({})
     setBusy(true)
     setActionError(null)
     try {
       await api(`/insts/${instId}/resubmit`, {
         method: 'POST',
-        json: { formData: editValue },
+        json: {
+          title: editTitle.trim() || data.inst.title,
+          formData: dropBlankRows(data.form_schema, editValue),
+        },
       })
       editDraft.discard()
       await load()
@@ -391,24 +441,44 @@ export function InstDetailView({
       {/* 表单 */}
       <Section title={t('detail.section.form')}>
         {canResubmit ? (
-          <>
-            <Alert className="mb-3 bg-warning-soft text-warning-text [&>svg]:text-warning-text">
+          <div className="space-y-4">
+            <Alert className="bg-warning-soft text-warning-text [&>svg]:text-warning-text">
               <AlertCircle />
               <AlertDescription className="text-warning-text">
-                {t('detail.returnedHint')}
+                {inst.state === STATE_WITHDRAWN
+                  ? t('detail.withdrawnHint')
+                  : t('detail.returnedHint')}
               </AlertDescription>
             </Alert>
             {editDraft.restored ? (
-              <div className="mb-3">
-                <DraftNotice onClear={() => setEditValue(data.form_data)} />
-              </div>
+              <DraftNotice
+                onClear={() => {
+                  setEditTitle(data.inst.title)
+                  setEditValue(data.form_data)
+                  setEditErrors({})
+                }}
+              />
             ) : null}
+            <div className="space-y-1.5">
+              <Label htmlFor="resubmit-approval-title">
+                {t('startForm.titleLabel')}
+              </Label>
+              <Input
+                id="resubmit-approval-title"
+                value={editTitle}
+                maxLength={200}
+                onChange={(e) => setEditTitle(e.target.value)}
+                placeholder={t('startForm.titlePlaceholder')}
+                disabled={busy}
+              />
+            </div>
             <FormRenderer
               schema={data.form_schema}
               value={editValue}
               onChange={setEditValue}
+              errors={editErrors}
             />
-          </>
+          </div>
         ) : (
           <FormRenderer
             schema={data.form_schema}
@@ -613,7 +683,11 @@ function FlowProgress({
       if (t.node_seq_idx === i && (!latest || t.id > latest.id)) latest = t
     return latest
   }
+  const isBeforeReach = (i: number) =>
+    (inst.state === STATE_RUNNING || inst.state === STATE_RETURNED) &&
+    i > cur_node_seq_idx
   const actorsAt = (i: number) => {
+    if (isBeforeReach(i)) return []
     const lt = latestTaskAt(i)
     return actors.filter(
       (a) =>
@@ -623,6 +697,7 @@ function FlowProgress({
     )
   }
   const nodeStatus = (i: number): StepStatus => {
+    if (isBeforeReach(i)) return 'future'
     if (actorsAt(i).some((a) => a.action === 'rejected')) return 'rejected'
     if (latestTaskAt(i)?.is_finished) return 'done'
     if (i < cur_node_seq_idx) return 'done'
@@ -631,7 +706,7 @@ function FlowProgress({
   }
   // 节点已收口（最新任务已结束 / 整单终态）后，剩余 pending 的会签人显示「未处理」。
   const nodeClosed = (i: number) =>
-    latestTaskAt(i)?.is_finished === 1 || instClosed
+    !isBeforeReach(i) && (latestTaskAt(i)?.is_finished === 1 || instClosed)
 
   const steps: Array<FlowStep> = []
   flow.forEach((node, i) => {

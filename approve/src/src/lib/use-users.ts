@@ -24,8 +24,13 @@ export function useUsers(ids: Array<number>) {
     api<Array<UserLite>>(`/users?ids=${want.join(',')}`)
       .then((list) => {
         if (cancelled) return
-        for (const u of list) globalCache.set(u.userid, u)
-        force((n) => n + 1)
+        let updated = false
+        for (const u of list) {
+          if (u.fallback) continue
+          globalCache.set(u.userid, u)
+          updated = true
+        }
+        if (updated) force((n) => n + 1)
       })
       .catch(() => {
         /* 解析失败时回退占位 */

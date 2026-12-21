@@ -229,31 +229,48 @@ describe('驳回 (reject)', () => {
 })
 
 describe('退回 (return) + 重新提交', () => {
-  it('退回到发起人(state=0)，区别于 reject；resubmit 续审', () => {
+  it('退回到发起人(state=0)，区别于 reject；resubmit 续审并支持改标题', () => {
     const id = engine().start(
       def(approver('a', [20], 'or', approver('b', [21], 'or'))),
       {},
       { userId: 10 },
+      '  自定义发起标题  ',
     )
+    expect(getInst(id)!.title).toBe('自定义发起标题')
     engine().act(id, 20, 'return', { comment: '补材料' })
     expect(getInst(id)!.state).toBe(InstState.pending)
     expect(getInst(id)!.cur_node_seq_idx).toBe(0)
-    // 重新提交 → 从头续审，落回 a
-    engine().resubmit(id, { note: 'done' })
+    // 重新提交 → 从头续审，落回 a，同时更新标题
+    engine().resubmit(id, { note: 'done' }, '修改后的标题')
     expect(getInst(id)!.state).toBe(InstState.running)
+    expect(getInst(id)!.title).toBe('修改后的标题')
     expect(getActiveTask(id)!.node_id).toBe('a')
   })
 })
 
 describe('撤回 (withdraw)', () => {
-  it('无人审过时本人可撤回，state=4', () => {
+  it('无人审过时本人可撤回，state=4，且撤回后可修改内容并重新提交', () => {
     const id = engine().start(
-      def(approver('a', [20], 'or')),
-      {},
+      def(approver('a', [20], 'or', approver('b', [21], 'or'))),
+      { reason: 'v1' },
       { userId: 10 },
+      '初次提交标题',
     )
     engine().act(id, 10, 'withdraw')
-    expect(getInst(id)!.state).toBe(InstState.withdrawn)
+    const withdrawn = getInst(id)!
+    expect(withdrawn.state).toBe(InstState.withdrawn)
+    expect(withdrawn.status).toBe('withdrawn')
+    expect(withdrawn.finished_at).not.toBeNull()
+
+    // 撤回后基于原内容修改表单与标题并重新提交
+    engine().resubmit(id, { reason: 'v2' }, '撤回修改后标题')
+    const resumed = getInst(id)!
+    expect(resumed.state).toBe(InstState.running)
+    expect(resumed.status).toBe('running')
+    expect(resumed.finished_at).toBeNull()
+    expect(resumed.title).toBe('撤回修改后标题')
+    expect(JSON.parse(resumed.form_data)).toEqual({ reason: 'v2' })
+    expect(getActiveTask(id)!.node_id).toBe('a')
   })
   it('非发起人不可撤回', () => {
     const id = engine().start(

@@ -5,7 +5,9 @@ import type { DeptLite, UserLite } from '#/lib/types'
 // 生产环境主程序地址为服务名 http://nginx；本地/独立模式无法连通时优雅降级。
 
 const SERVER = process.env.DOOTASK_SERVER || 'http://nginx'
-const cache = new Map<number, UserLite>()
+const USER_CACHE_TTL_MS = 5 * 60 * 1000
+const USER_BATCH_SIZE = 50
+const cache = new Map<number, { value: UserLite; expiresAt: number }>()
 
 /**
  * 把服务端取到的 userimg 规范化为浏览器（iframe 同域）可加载的地址。
@@ -139,7 +141,8 @@ export async function getUserPrimaryDept(
 
 /**
  * 批量解析用户昵称。token 是请求里的应用令牌。
- * 任意失败项回退为占位昵称，绝不抛错阻塞主流程。
+ * 使用主程序批量接口（每次最多 50 人）减少并发请求，有效结果带 TTL 缓存，
+ * 失败或缺失项回退为占位昵称（标记 fallback: true 且不写入缓存），绝不抛错阻塞主流程。
  */
 export async function resolveUsers(
   ids: Array<number>,
@@ -147,28 +150,47 @@ export async function resolveUsers(
 ): Promise<Record<number, UserLite>> {
   const result: Record<number, UserLite> = {}
   const missing: Array<number> = []
-  for (const id of ids) {
-    if (cache.has(id)) result[id] = cache.get(id)!
-    else missing.push(id)
+  const now = Date.now()
+  const uniqueIds = [...new Set(ids.filter((id) => Number.isFinite(id) && id > 0))]
+
+  for (const id of uniqueIds) {
+    const hit = cache.get(id)
+    if (hit && hit.expiresAt > now) {
+      result[id] = hit.value
+    } else {
+      if (hit) cache.delete(id)
+      missing.push(id)
+    }
   }
 
   if (missing.length && token) {
     const client = await makeClient(token)
     if (client) {
+      const chunks: Array<Array<number>> = []
+      for (let i = 0; i < missing.length; i += USER_BATCH_SIZE) {
+        chunks.push(missing.slice(i, i + USER_BATCH_SIZE))
+      }
       await Promise.all(
-        missing.map(async (id) => {
+        chunks.map(async (chunk) => {
           try {
-            const u = await client.getUserBasic(id)
-            const lite: UserLite = {
-              userid: id,
-              nickname: u.nickname || `用户#${id}`,
-              email: u.email,
-              avatar: normalizeAvatar(u.userimg),
+            const list = await client.getUsersBasic(chunk)
+            if (!Array.isArray(list)) return
+            const expiresAt = Date.now() + USER_CACHE_TTL_MS
+            for (const u of list) {
+              const uid = Number(u.userid)
+              const nick = typeof u.nickname === 'string' ? u.nickname.trim() : ''
+              if (!Number.isFinite(uid) || uid <= 0 || !nick) continue
+              const lite: UserLite = {
+                userid: uid,
+                nickname: nick,
+                email: u.email,
+                avatar: normalizeAvatar(u.userimg),
+              }
+              cache.set(uid, { value: lite, expiresAt })
+              result[uid] = lite
             }
-            cache.set(id, lite)
-            result[id] = lite
           } catch {
-            result[id] = { userid: id, nickname: `用户#${id}` }
+            /* 批量查询失败时下方统一回退占位且不写缓存 */
           }
         }),
       )
@@ -176,7 +198,9 @@ export async function resolveUsers(
   }
 
   for (const id of missing) {
-    if (!(id in result)) result[id] = { userid: id, nickname: `用户#${id}` }
+    if (!(id in result)) {
+      result[id] = { userid: id, nickname: `用户#${id}`, fallback: true }
+    }
   }
   return result
 }

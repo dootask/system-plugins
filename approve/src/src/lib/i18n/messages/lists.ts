@@ -120,6 +120,11 @@ export const lists = {
   'start.loadFailed': { zh: '加载模板失败', en: 'Failed to load templates' },
 
   // 发起表单
+  'startForm.titleLabel': { zh: '审批标题', en: 'Approval Title' },
+  'startForm.titlePlaceholder': {
+    zh: '请输入审批标题（默认使用模板名称）',
+    en: 'Enter approval title (defaults to template name)',
+  },
   'startForm.submitting': { zh: '提交中…', en: 'Submitting…' },
   'startForm.loadFailed': {
     zh: '加载模板详情失败',

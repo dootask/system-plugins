@@ -14,8 +14,10 @@ import { getDef } from '#/lib/repo/defs'
 import { getActiveTask, getTask } from '#/lib/repo/tasks'
 import { listActorsByInst, listPendingByTask } from '#/lib/repo/actors'
 import type { ActOptions, EngineAction } from '#/lib/engine'
-import type { FileValue } from '#/lib/form/types'
+import type { FileValue, FormSchema } from '#/lib/form/types'
+import { dropBlankRows } from '#/lib/form/validate'
 import { sanitizeAttachments } from '#/lib/uploads'
+import { persistAttachments } from './attachments'
 import { notifyOnAdvance, notifyResult } from './notify'
 import { serverT } from '#/lib/i18n/server'
 import { idAfter } from './util'
@@ -117,8 +119,8 @@ export async function actTaskHandler(request: Request): Promise<Response> {
 }
 
 /**
- * POST /api/insts/:id/resubmit → 退回后发起人改表单重新提交（独立入口，便于前端调用）。
- * 仅发起人可做；引擎校验 state 必须为 pending(退回待修改)。
+ * POST /api/insts/:id/resubmit → 退回或撤回后发起人改表单/标题重新提交（独立入口，便于前端调用）。
+ * 仅发起人可做；引擎校验 state 必须为 pending(退回待修改) 或 withdrawn(已撤回)。
  */
 export async function resubmitHandler(
   request: Request,
@@ -131,10 +133,22 @@ export async function resubmitHandler(
   if (!inst) return notFound(t('server.err.instNotFound'))
   if (auth.userId !== inst.initiator_id)
     return forbidden(t('server.err.resubmitInitiatorOnly'))
-  const body = await readJson<{ formData?: Record<string, unknown> }>(request)
+  const body = await readJson<{
+    title?: string
+    formData?: Record<string, unknown>
+  }>(request)
 
   const token = getRequestToken(request)
   const def = getDef(inst.def_id)
+  let schema: FormSchema = []
+  try {
+    schema = def ? (JSON.parse(def.form_schema || '[]') as FormSchema) : []
+  } catch {
+    schema = []
+  }
+  const formData = body?.formData
+    ? dropBlankRows(schema, body.formData)
+    : undefined
   const deps = await buildEngineDeps(token, roleIdsOfDef(def?.flow_nodes), auth.userId)
   const engine = createEngine(deps)
   const prevTask = getActiveTask(instId)
@@ -144,11 +158,14 @@ export async function resubmitHandler(
       .map((a) => a.userid),
   )
   try {
-    engine.resubmit(instId, body?.formData)
+    engine.resubmit(instId, formData, body?.title)
   } catch (e) {
     return badRequest(
       e instanceof EngineError ? t(e.key, e.params) : t('server.err.resubmitFailed'),
     )
+  }
+  if (formData) {
+    persistAttachments(instId, schema, formData, auth.userId)
   }
   await notifyOnAdvance(instId, prevTask?.id ?? null, token, t, prevCcIds)
   await notifyResult(instId, token, t)

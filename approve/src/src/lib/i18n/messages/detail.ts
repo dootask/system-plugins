@@ -14,10 +14,14 @@ export const detail = {
   'detail.section.action': { zh: '操作', en: 'Action' },
   'detail.section.timeline': { zh: '流程时间线', en: 'Timeline' },
 
-  // 退回提示与操作。
+  // 退回/撤回提示与操作。
   'detail.returnedHint': {
     zh: '审批单已退回，请修改后重新提交。',
     en: 'This request was returned. Please revise and resubmit.',
+  },
+  'detail.withdrawnHint': {
+    zh: '审批单已撤回，可在原内容基础上修改后重新提交。',
+    en: 'This request was withdrawn. You can revise the content and resubmit.',
   },
   'detail.commentPlaceholder': {
     zh: '填写审批意见 / 评论（可选）',
@@ -40,8 +44,8 @@ export const detail = {
 
   // 确认弹窗。
   'detail.confirm.withdraw': {
-    zh: '确认撤回该审批单？撤回后流程结束，不可恢复。',
-    en: 'Withdraw this request? The process will end and cannot be restored.',
+    zh: '确认撤回该审批单？撤回后可修改内容并重新提交。',
+    en: 'Withdraw this request? You can revise and resubmit it afterward.',
   },
   'detail.confirm.withdrawTitle': { zh: '撤回审批单', en: 'Withdraw Request' },
   'detail.confirm.reject': {

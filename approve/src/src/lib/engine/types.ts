@@ -200,6 +200,7 @@ export interface ApprovalEngine {
     defId: number,
     formData: Record<string, unknown>,
     starter: Starter,
+    title?: string,
   ) => number
 
   /**
