@@ -828,3 +828,244 @@ async test "HTTP API integration: display tablet, available rooms ISO, private 4
   app.close()
   @fs.rmdir(tmp, recursive=true, allow_missing=true) catch { _ => () }
 }
+
+///|
+async test "MR-P0-1: MediaRecorder 3-chunk continuation stream and standalone WebM merge preserve full 6s duration" {
+  let tmp = @fs.tmpdir(prefix="mr-p0-merge-")
+  defer (@fs.rmdir(tmp, recursive=true, allow_missing=true) catch { _ => () })
+  let ffmpeg = FfmpegProbeState::new()
+  assert_true(ffmpeg.is_available())
+
+  // 1. Generate a real 6-second WebM/Opus stream and slice raw bytes into 3 MediaRecorder-like chunks
+  let full_webm = "\{tmp}/full_6s.webm"
+  let (gen_code, _, _) = @process.collect_output(
+    "ffmpeg",
+    [
+      "-y", "-f", "lavfi", "-i", "sine=frequency=440:duration=6", "-c:a",
+      "libopus", "-b:a", "32k", full_webm,
+    ],
+  )
+  assert_eq(gen_code, 0)
+  let raw_bytes = @fs.read_file(full_webm).binary()
+  let total_len = raw_bytes.length()
+  assert_true(total_len > 3000)
+
+  let cut1 = total_len / 3
+  let cut2 = total_len * 2 / 3
+  let c1 = raw_bytes[:cut1].to_owned()
+  let c2 = raw_bytes[cut1:cut2].to_owned()
+  let c3 = raw_bytes[cut2:].to_owned()
+
+  let _ = save_chunk_file(tmp, 10, 101, 1, c1)
+  let _ = save_chunk_file(tmp, 10, 101, 2, c2)
+  let _ = save_chunk_file(tmp, 10, 101, 3, c3)
+
+  let dir1 = artifact_recording_dir(tmp, 10, 101)
+  assert_true(has_webm_ebml_header("\{dir1}/chunk_0001.webm"))
+  assert_true(!has_webm_ebml_header("\{dir1}/chunk_0002.webm"))
+  assert_true(!has_webm_ebml_header("\{dir1}/chunk_0003.webm"))
+
+  let merged_cont = merge_recording_chunks(
+    ffmpeg,
+    tmp,
+    10,
+    101,
+    ["chunk_0001.webm", "chunk_0002.webm", "chunk_0003.webm"],
+  )
+  assert_true(merged_cont.merged)
+  assert_eq(merged_cont.filename, Some("merged.webm"))
+  let dur_cont = probe_audio_duration_exact(ffmpeg, "\{dir1}/merged.webm")
+  // Must keep full ~6.0s duration (never silently truncated to ~2s!)
+  assert_true(dur_cont >= 5.7 && dur_cont <= 6.3)
+
+  // 2. Also verify 3 independent standalone WebM clips (2s each, all have EBML headers) merge to ~6.0s via Method 1 (-xerror)
+  let dir2 = ensure_artifact_recording_dir(tmp, 10, 102)
+  for idx in 1..<=3 {
+    let fname = chunk_filename(idx)
+    let (sc, _, _) = @process.collect_output(
+      "ffmpeg",
+      [
+        "-y", "-f", "lavfi", "-i", "sine=frequency=520:duration=2", "-c:a",
+        "libopus", "-b:a", "32k", "\{dir2}/\{fname}",
+      ],
+    )
+    assert_eq(sc, 0)
+    assert_true(has_webm_ebml_header("\{dir2}/\{fname}"))
+  }
+  let merged_indep = merge_recording_chunks(
+    ffmpeg,
+    tmp,
+    10,
+    102,
+    ["chunk_0001.webm", "chunk_0002.webm", "chunk_0003.webm"],
+  )
+  assert_true(merged_indep.merged)
+  assert_eq(merged_indep.filename, Some("merged.webm"))
+  let dur_indep = probe_audio_duration_exact(ffmpeg, "\{dir2}/merged.webm")
+  assert_true(dur_indep >= 5.7 && dur_indep <= 6.3)
+}
+
+///|
+async test "MR-P1-1 and MR-P2-1: private booking detail returns 403 and autoTranscribe=false is never auto-recovered" {
+  let (app, tmp) = make_test_app()
+  app.set_ffmpeg_available_override(Some(false))
+  app.set_transcriber_hook(Some(fn(req) { "ok:\{req.filename}" }))
+  let srv = @http.Server(@socket.Addr::parse("127.0.0.1:0"), reuse_addr=true)
+  let base_url = "http://127.0.0.1:\{srv.addr.port()}"
+
+  @async.with_task_group(group => {
+    group.spawn_bg(no_wait=true, () => {
+      app.serve(srv)
+    })
+
+    let alice_hdrs : Map[@http.CaseInsensitiveString, String] = Map([])
+    alice_hdrs[@http.CaseInsensitiveString("Authorization")] = "Bearer alice_tok"
+    alice_hdrs[@http.CaseInsensitiveString("Content-Type")] = "application/json"
+
+    let bob_hdrs : Map[@http.CaseInsensitiveString, String] = Map([])
+    bob_hdrs[@http.CaseInsensitiveString("Authorization")] = "Bearer bob_tok"
+
+    let admin_hdrs : Map[@http.CaseInsensitiveString, String] = Map([])
+    admin_hdrs[@http.CaseInsensitiveString("Authorization")] = "Bearer admin_tok"
+
+    // 1. MR-P1-1: Alice creates a private booking with withVideo=true
+    let (slot_s, slot_e) = future_day_slot_ms(4, 10, 60)
+    let (p_resp, p_body) = @http.post(
+      "\{base_url}/apps/meeting-room/api/bookings",
+      "{\"roomId\":1,\"title\":\"高管薪酬讨论\",\"startMs\":\{slot_s},\"endMs\":\{slot_e},\"isPrivate\":true,\"withVideo\":true}",
+      headers=alice_hdrs,
+    )
+    assert_eq(p_resp.code, 201)
+    let p_id = match @json.parse(p_body.text()) {
+      Object(m) =>
+        match m.get("item") {
+          Some(Object(im)) => json_int(im, "id", 0)
+          _ => 0
+        }
+      _ => 0
+    }
+    assert_true(p_id > 0)
+
+    // Non-participant Bob calling GET /api/bookings/:id MUST receive 403 FORBIDDEN and leak zero fields
+    let (bob_get, bob_body) = @http.get(
+      "\{base_url}/apps/meeting-room/api/bookings/\{p_id}",
+      headers=bob_hdrs,
+    )
+    assert_eq(bob_get.code, 403)
+    let bob_txt = bob_body.text()
+    assert_true(bob_txt.contains("FORBIDDEN"))
+    assert_true(!bob_txt.contains("organizerId"))
+    assert_true(!bob_txt.contains("organizerName"))
+    assert_true(!bob_txt.contains("withVideo"))
+
+    // Organizer Alice and Admin still receive 200 with full detail
+    let (alice_get, alice_body) = @http.get(
+      "\{base_url}/apps/meeting-room/api/bookings/\{p_id}",
+      headers=alice_hdrs,
+    )
+    assert_eq(alice_get.code, 200)
+    assert_true(alice_body.text().contains("高管薪酬讨论"))
+
+    let (admin_get, admin_body) = @http.get(
+      "\{base_url}/apps/meeting-room/api/bookings/\{p_id}",
+      headers=admin_hdrs,
+    )
+    assert_eq(admin_get.code, 200)
+    assert_true(admin_body.text().contains("高管薪酬讨论"))
+
+    // 2. MR-P2-1: Upload with autoTranscribe=false AND finish with autoTranscribe=false
+    let bnd = "AutoTranscribeFalseBoundary"
+    let mp_hdrs : Map[@http.CaseInsensitiveString, String] = Map([])
+    mp_hdrs[@http.CaseInsensitiveString("Authorization")] = "Bearer alice_tok"
+    mp_hdrs[@http.CaseInsensitiveString("Content-Type")] = "multipart/form-data; boundary=\{bnd}"
+
+    let up_body = build_multipart_body(
+      bnd,
+      [("title", "不自动转写上传"), ("autoTranscribe", "false")],
+      Some(("file", "manual.mp3", "audio/mpeg", @utf8.encode("ID3_MANUAL_MP3"))),
+    )
+    let (up_resp, up_res_body) = @http.post(
+      "\{base_url}/apps/meeting-room/api/bookings/\{p_id}/recordings/upload",
+      up_body,
+      headers=mp_hdrs,
+    )
+    assert_eq(up_resp.code, 201)
+    let up_txt = up_res_body.text()
+    assert_true(up_txt.contains("\"autoTranscribe\":false"))
+    let up_id = match @json.parse(up_txt) {
+      Object(m) =>
+        match m.get("artifact") {
+          Some(Object(am)) => json_int(am, "id", 0)
+          _ => 0
+        }
+      _ => 0
+    }
+
+    // Recording start -> chunk -> finish with autoTranscribe: false
+    let (st_resp, st_body) = @http.post(
+      "\{base_url}/apps/meeting-room/api/bookings/\{p_id}/recordings/start",
+      "{\"title\":\"不自动转写录制\"}",
+      headers=alice_hdrs,
+    )
+    assert_eq(st_resp.code, 201)
+    let fin_id = match @json.parse(st_body.text()) {
+      Object(m) =>
+        match m.get("artifact") {
+          Some(Object(am)) => json_int(am, "id", 0)
+          _ => 0
+        }
+      _ => 0
+    }
+    let ck_body = build_multipart_body(
+      bnd,
+      [("seq", "1")],
+      Some(("chunk", "c1.webm", "audio/webm", @utf8.encode("WEBM_CHUNK_1"))),
+    )
+    let (ck_resp, _) = @http.post(
+      "\{base_url}/apps/meeting-room/api/bookings/\{p_id}/recordings/\{fin_id}/chunks",
+      ck_body,
+      headers=mp_hdrs,
+    )
+    assert_eq(ck_resp.code, 200)
+    let (fin_resp, fin_res_body) = @http.post(
+      "\{base_url}/apps/meeting-room/api/bookings/\{p_id}/recordings/\{fin_id}/finish",
+      "{\"durationSec\":10,\"autoTranscribe\":false}",
+      headers=alice_hdrs,
+    )
+    assert_eq(fin_resp.code, 200)
+    assert_true(fin_res_body.text().contains("\"autoTranscribe\":false"))
+
+    // Also create a legacy uploaded recording (no autoTranscribe key in meta) -> SHOULD be recovered
+    let legacy_rec = app.store.create_artifact(
+      p_id,
+      "recording",
+      status="uploaded",
+      created_by=2,
+    )
+
+    // Run scheduler recovery -> must strictly skip up_id & fin_id, but enqueue legacy_rec
+    let sched_res = app.run_booking_scheduler()
+    assert_true(!sched_res.queued_transcription_ids.contains(up_id))
+    assert_true(!sched_res.queued_transcription_ids.contains(fin_id))
+    assert_true(sched_res.queued_transcription_ids.contains(legacy_rec.id))
+
+    // Wait briefly for background worker and confirm up_id & fin_id stayed untouched ("uploaded")
+    @async.sleep(250)
+    assert_eq(app.store.get_artifact_by_id(up_id).unwrap().status, "uploaded")
+    assert_eq(app.store.get_artifact_by_id(fin_id).unwrap().status, "uploaded")
+
+    // Manual POST /transcribe still transcribes up_id on demand
+    let (tr_resp, tr_body) = @http.post(
+      "\{base_url}/apps/meeting-room/api/bookings/\{p_id}/transcribe",
+      "{\"artifactId\":\{up_id},\"waitSeconds\":5}",
+      headers=alice_hdrs,
+    )
+    assert_eq(tr_resp.code, 200)
+    assert_true(tr_body.text().contains("ok:audio.mp3"))
+    assert_eq(app.store.get_artifact_by_id(up_id).unwrap().status, "ready")
+
+    srv.close()
+  })
+  app.close()
+  @fs.rmdir(tmp, recursive=true, allow_missing=true) catch { _ => () }
+}

@@ -833,12 +833,10 @@ pub async fn AppState::handle_request(
           Some(b) => b
           None => raise app_err(404, "预约不存在", code="BOOKING_NOT_FOUND")
         }
-        let visible = row.can_view_private(Some(user))
-        let artifacts = if visible {
-          self.store.list_artifacts_by_booking(id)
-        } else {
-          []
+        if !row.can_view_private(Some(user)) {
+          raise app_err(403, "无权查看该私密会议的详情", code="FORBIDDEN")
         }
+        let artifacts = self.store.list_artifacts_by_booking(id)
         let res : Map[String, Json] = Map([])
         res["item"] = row.to_json(Some(user))
         res["artifacts"] = Json::array(
@@ -1299,6 +1297,7 @@ pub async fn AppState::handle_request(
           init_meta["originalName"] = Json::string(file_name)
         }
         init_meta["ext"] = Json::string(ext)
+        init_meta["autoTranscribe"] = Json::boolean(auto_transcribe)
 
         let created = self.store.create_artifact(
           booking_id,
@@ -1325,6 +1324,7 @@ pub async fn AppState::handle_request(
         let final_meta = copy_json_map(created.meta)
         final_meta["filename"] = Json::string(saved_name)
         final_meta["ext"] = Json::string(ext)
+        final_meta["autoTranscribe"] = Json::boolean(auto_transcribe)
 
         let artifact = self.store.update_artifact(
           created.id,
@@ -1591,6 +1591,7 @@ pub async fn AppState::handle_request(
         let next_meta = copy_json_map(existing.meta)
         next_meta["chunks"] = Json::array(chunks.map(Json::string))
         next_meta["merged"] = Json::boolean(merge_res.merged)
+        next_meta["autoTranscribe"] = Json::boolean(auto_transcribe)
         match merge_res.filename {
           Some(fname) => next_meta["filename"] = Json::string(fname)
           None => next_meta.remove("filename")
@@ -1685,6 +1686,7 @@ pub async fn AppState::handle_request(
             let next_meta = copy_json_map(target.meta)
             next_meta.remove("completedSegments")
             next_meta.remove("completedSegmentIndices")
+            next_meta["autoTranscribe"] = Json::boolean(true)
             let _ = self.store.update_artifact(
               target.id,
               status=Some("uploaded"),
@@ -1692,10 +1694,21 @@ pub async fn AppState::handle_request(
               meta=Some(next_meta),
             )
           } else if target.status == "failed" {
+            let next_meta = copy_json_map(target.meta)
+            next_meta["autoTranscribe"] = Json::boolean(true)
             let _ = self.store.update_artifact(
               target.id,
               status=Some("uploaded"),
               error_msg=Some(""),
+              meta=Some(next_meta),
+            )
+          } else if target.status == "uploaded" &&
+            !json_bool(target.meta, "autoTranscribe", true) {
+            let next_meta = copy_json_map(target.meta)
+            next_meta["autoTranscribe"] = Json::boolean(true)
+            let _ = self.store.update_artifact(
+              target.id,
+              meta=Some(next_meta),
             )
           }
           if target.status != "transcribing" {
@@ -1713,11 +1726,15 @@ pub async fn AppState::handle_request(
           )
           for rec in all.recordings {
             if rec.status == "uploaded" || rec.status == "failed" {
-              if rec.status == "failed" {
+              let needs_meta_update = !json_bool(rec.meta, "autoTranscribe", true)
+              if rec.status == "failed" || needs_meta_update {
+                let next_meta = copy_json_map(rec.meta)
+                next_meta["autoTranscribe"] = Json::boolean(true)
                 let _ = self.store.update_artifact(
                   rec.id,
                   status=Some("uploaded"),
                   error_msg=Some(""),
+                  meta=Some(next_meta),
                 )
               }
               let _ = self.transcriber.enqueue(

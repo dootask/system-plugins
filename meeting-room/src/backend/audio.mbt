@@ -344,16 +344,16 @@ pub async fn FfmpegProbeState::is_available(self : FfmpegProbeState) -> Bool {
 }
 
 ///|
-pub async fn probe_audio_duration_sec(
+pub async fn probe_audio_duration_exact(
   ffmpeg_state : FfmpegProbeState,
   file_path : String,
-) -> Int32 {
+) -> Double {
   if ffmpeg_state.override_val == Some(false) {
-    return 0
+    return 0.0
   }
   let ex = @fs.exists(file_path) catch { _ => false }
   if !ex {
-    return 0
+    return 0.0
   }
   try {
     let (code, stdout_data, _) = @async.with_timeout(
@@ -368,18 +368,43 @@ pub async fn probe_audio_duration_sec(
         ),
     )
     if code != 0 {
-      return 0
+      return 0.0
     }
     let out = stdout_data.text().trim().to_owned()
-    let sec = @string.parse_double(out) catch { _ => return 0 }
-    if sec > 0.0 {
-      (sec + 0.5).to_int()
-    } else {
-      0
-    }
+    let sec = @string.parse_double(out) catch { _ => return 0.0 }
+    if sec > 0.0 { sec } else { 0.0 }
   } catch {
-    _ => 0
+    _ => 0.0
   }
+}
+
+///|
+pub async fn probe_audio_duration_sec(
+  ffmpeg_state : FfmpegProbeState,
+  file_path : String,
+) -> Int32 {
+  let sec = probe_audio_duration_exact(ffmpeg_state, file_path)
+  if sec > 0.0 {
+    (sec + 0.5).to_int()
+  } else {
+    0
+  }
+}
+
+///|
+/// Check whether a file begins with the 4-byte WebM/Matroska EBML header magic (`1A 45 DF A3`).
+/// MediaRecorder timeslice continuation chunks (chunk 2..N) lack this header and must be
+/// byte-concatenated before ffmpeg remuxing instead of fed into the concat demuxer.
+pub async fn has_webm_ebml_header(file_path : String) -> Bool {
+  let f = @fs.open(file_path, mode=@fs.ReadOnly) catch { _ => return false }
+  defer f.close()
+  let buf = FixedArray::make(4, b'\x00')
+  let n = f.read_at(buf, position=0L, offset=0, len=4) catch { _ => return false }
+  n == 4 &&
+  buf[0] == b'\x1A' &&
+  buf[1] == b'\x45' &&
+  buf[2] == b'\xDF' &&
+  buf[3] == b'\xA3'
 }
 
 ///|
@@ -422,49 +447,86 @@ pub async fn merge_recording_chunks(
   let concat_list_path = "\{dir}/_concat_list.txt"
   let raw_concat_path = "\{dir}/_raw_concat.webm"
 
-  // Method 1: ffmpeg concat demuxer
-  let list_buf = StringBuilder()
-  for i, name in existing {
-    if i > 0 {
-      list_buf.write_char('\n')
+  // Detect MediaRecorder continuation streams: if any chunk after the first lacks the
+  // WebM EBML magic bytes (1A 45 DF A3), skip concat demuxer and go straight to Method 2.
+  let mut all_tail_have_ebml = true
+  for i = 1; i < existing.length(); i = i + 1 {
+    if !has_webm_ebml_header("\{dir}/\{existing[i]}") {
+      all_tail_have_ebml = false
+      break
     }
-    let escaped = name.replace_all(old="'", new="'\\''")
-    list_buf.write_string("file '\{escaped}'")
   }
-  let m1_ok = try {
-    @fs.write_file(
-      concat_list_path,
-      @utf8.encode(list_buf.to_string()),
-      create_mode=@fs.CreateOrTruncate,
-    )
-    let (code, _, _) = @async.with_timeout(
-      120_000,
-      () =>
-        @process.collect_output(
-          "ffmpeg",
-          [
-            "-y", "-f", "concat", "-safe", "0", "-i", concat_list_path, "-c",
-            "copy", merged_path,
-          ],
-          cwd=dir[:],
-        ),
-    )
-    if code == 0 && is_reg_file(merged_path) {
-      let sz = @fs.file_size(merged_path) catch { _ => 0L }
-      sz > 0L
-    } else {
-      false
+
+  // Method 1: ffmpeg concat demuxer (only when all chunks are standalone container files)
+  if all_tail_have_ebml {
+    let list_buf = StringBuilder()
+    for i, name in existing {
+      if i > 0 {
+        list_buf.write_char('\n')
+      }
+      let escaped = name.replace_all(old="'", new="'\\''")
+      list_buf.write_string("file '\{escaped}'")
     }
-  } catch {
-    _ => false
+    let m1_ok = try {
+      @fs.write_file(
+        concat_list_path,
+        @utf8.encode(list_buf.to_string()),
+        create_mode=@fs.CreateOrTruncate,
+      )
+      let (code, _, _) = @async.with_timeout(
+        120_000,
+        () =>
+          @process.collect_output(
+            "ffmpeg",
+            [
+              "-y", "-xerror", "-f", "concat", "-safe", "0", "-i",
+              concat_list_path, "-c", "copy", merged_path,
+            ],
+            cwd=dir[:],
+          ),
+      )
+      if code == 0 && is_reg_file(merged_path) {
+        let sz = @fs.file_size(merged_path) catch { _ => 0L }
+        // Size & duration integrity guardrails against silent truncation
+        let size_ok = sz > 0L && sz * 10L >= total_chunk_bytes * 6L
+        if size_ok {
+          let merged_dur = probe_audio_duration_exact(ffmpeg_state, merged_path)
+          if merged_dur <= 0.0 {
+            false
+          } else {
+            let mut sum_dur = 0.0
+            let mut all_probed = true
+            for name in existing {
+              let d = probe_audio_duration_exact(ffmpeg_state, "\{dir}/\{name}")
+              if d <= 0.0 {
+                all_probed = false
+                break
+              }
+              sum_dur += d
+            }
+            if all_probed && sum_dur > 0.0 {
+              merged_dur >= sum_dur * 0.8
+            } else {
+              true
+            }
+          }
+        } else {
+          false
+        }
+      } else {
+        false
+      }
+    } catch {
+      _ => false
+    }
+    if m1_ok {
+      let sz = @fs.file_size(merged_path) catch { _ => total_chunk_bytes }
+      @fs.remove(concat_list_path, allow_missing=true) catch { _ => () }
+      @fs.remove(raw_concat_path, allow_missing=true) catch { _ => () }
+      return { merged: true, filename: Some("merged.webm"), file_size: sz }
+    }
+    @fs.remove(merged_path, allow_missing=true) catch { _ => () }
   }
-  if m1_ok {
-    let sz = @fs.file_size(merged_path) catch { _ => total_chunk_bytes }
-    @fs.remove(concat_list_path, allow_missing=true) catch { _ => () }
-    @fs.remove(raw_concat_path, allow_missing=true) catch { _ => () }
-    return { merged: true, filename: Some("merged.webm"), file_size: sz }
-  }
-  @fs.remove(merged_path, allow_missing=true) catch { _ => () }
 
   // Method 2: raw byte concat + ffmpeg remux (for MediaRecorder timeslice streams)
   let m2_ok = try {

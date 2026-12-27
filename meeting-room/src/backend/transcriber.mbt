@@ -501,6 +501,9 @@ pub fn AppState::recover_stuck_transcriptions(
     if self.transcriber.is_in_flight(row.id) {
       continue
     }
+    if !json_bool(row.meta, "autoTranscribe", true) {
+      continue
+    }
     if row.status == "transcribing" {
       let _ = self.store.update_artifact(
         row.id,
