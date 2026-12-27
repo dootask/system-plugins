@@ -7,7 +7,7 @@
     "#/*": "./src/*"
   },
   "scripts": {
-    "dev": "vite dev --port 3000",
+    "dev": "vite dev --port 5173",
     "generate-routes": "tsr generate",
     "build": "vite build",
     "preview": "vite preview",
@@ -19,21 +19,12 @@
   "dependencies": {
     "@dootask/tools": "^3.3.0",
     "@tailwindcss/vite": "^4.1.18",
-    "@tanstack/react-devtools": "latest",
     "@tanstack/react-router": "latest",
-    "@tanstack/react-router-devtools": "latest",
-    "@tanstack/react-router-ssr-query": "latest",
-    "@tanstack/react-start": "latest",
     "@tanstack/router-plugin": "^1.132.0",
-    "better-sqlite3": "^12.10.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.4.0",
-    "exceljs": "^4.4.0",
-    "fflate": "0.8.3",
     "lucide-react": "^0.577.0",
-    "mysql2": "^3.22.5",
-    "nitro": "npm:nitro-nightly@latest",
     "radix-ui": "^1.5.0",
     "react": "^19.2.0",
     "react-day-picker": "^10.0.1",
@@ -44,10 +35,8 @@
     "vaul": "^1.1.2"
   },
   "devDependencies": {
-    "@tanstack/devtools-vite": "latest",
-    "@tanstack/eslint-config": "latest",
+    "@tanstack/eslint-config": "^0.3.0",
     "@tanstack/router-cli": "^1.132.0",
-    "@types/better-sqlite3": "^7.6.11",
     "@types/node": "^22.10.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
@@ -61,7 +50,6 @@
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "better-sqlite3",
       "esbuild",
       "lightningcss"
     ]
