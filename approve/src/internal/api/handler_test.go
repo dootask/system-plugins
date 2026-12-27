@@ -467,3 +467,164 @@ func TestEndToEndWorkflowUploadExportBackup(t *testing.T) {
 		t.Fatalf("expected upload cleaned up after inst delete, got %d", imgAfter.Code)
 	}
 }
+
+func TestBug02ResubmitValidationBug05OpenAPIReturnResubmitBug06DeleteDefInUse(t *testing.T) {
+	h, _ := setupAPI(t)
+
+	// Seed templates (index 0 = 请假, has days min=0.5 & required fields)
+	rec := doReq(h, http.MethodPost, "/apps/approve/api/admin/seed", "dta_admin", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("seed: %d", rec.Code)
+	}
+	defsRec := doReq(h, http.MethodGet, "/apps/approve/api/defs", "dta_user", nil)
+	var defsResp struct {
+		Data []struct {
+			ID int64 `json:"id"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(defsRec.Body.Bytes(), &defsResp)
+	leaveDefID := defsResp.Data[0].ID
+
+	// Submit valid leave approval -> approver 3 is pending
+	subRec := doReq(h, http.MethodPost, "/apps/approve/api/insts", "dta_user", map[string]any{
+		"defId": leaveDefID,
+		"title": "请假校验测试",
+		"formData": map[string]any{
+			"leaveType": "年假",
+			"startTime": "2026-07-01 09:00",
+			"endTime":   "2026-07-02 18:00",
+			"days":      2,
+			"reason":    "休假",
+		},
+	})
+	if subRec.Code != http.StatusCreated {
+		t.Fatalf("submit: %d %s", subRec.Code, subRec.Body.String())
+	}
+	var createResp struct {
+		Data struct {
+			ID int64 `json:"id"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(subRec.Body.Bytes(), &createResp)
+	instID := createResp.Data.ID
+
+	// BUG-06: Deleting a template referenced by existing instances returns friendly 400 (no SQLite FOREIGN KEY leak)
+	delDefRec := doReq(h, http.MethodDelete, "/apps/approve/api/defs/"+strconv.FormatInt(leaveDefID, 10), "dta_admin", nil)
+	if delDefRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 deleting in-use def, got %d %s", delDefRec.Code, delDefRec.Body.String())
+	}
+	if strings.Contains(strings.ToUpper(delDefRec.Body.String()), "FOREIGN KEY") || !strings.Contains(delDefRec.Body.String(), "已有历史审批单") {
+		t.Fatalf("expected friendly Chinese i18n error without FOREIGN KEY, got %s", delDefRec.Body.String())
+	}
+
+	// Fetch active task ID
+	detRec := doReq(h, http.MethodGet, "/apps/approve/api/insts/"+strconv.FormatInt(instID, 10), "dta_approver", nil)
+	var detResp struct {
+		Data struct {
+			ActiveTask struct {
+				ID int64 `json:"id"`
+			} `json:"active_task"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal(detRec.Body.Bytes(), &detResp)
+	taskID := detResp.Data.ActiveTask.ID
+
+	// BUG-05 guard: while running (not yet returned), initiator calling action=return + resubmitForm MUST get 403
+	rec = doReq(h, http.MethodPost, "/apps/approve/api/tasks/"+strconv.FormatInt(taskID, 10)+"/act", "dta_user", map[string]any{
+		"action":       "return",
+		"resubmitForm": map[string]any{"days": 2},
+	})
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 when inst is not pending, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// Approver 3 returns to initiator
+	rec = doReq(h, http.MethodPost, "/apps/approve/api/tasks/"+strconv.FormatInt(taskID, 10)+"/act", "dta_approver", map[string]any{
+		"action":  "return",
+		"comment": "天数需核对",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("return: %d %s", rec.Code, rec.Body.String())
+	}
+
+	// BUG-02: /insts/:id/resubmit with negative days / missing reason MUST return 400
+	badResub := doReq(h, http.MethodPost, "/apps/approve/api/insts/"+strconv.FormatInt(instID, 10)+"/resubmit", "dta_user", map[string]any{
+		"formData": map[string]any{
+			"leaveType": "年假",
+			"startTime": "2026-07-01 09:00",
+			"endTime":   "2026-07-02 18:00",
+			"days":      -5,
+			"reason":    "",
+		},
+	})
+	if badResub.Code != http.StatusBadRequest {
+		t.Fatalf("BUG-02: expected 400 on invalid resubmit formData, got %d %s", badResub.Code, badResub.Body.String())
+	}
+
+	// BUG-05: outsider calling /tasks/:id/act action=return + resubmitForm still gets 403
+	rec = doReq(h, http.MethodPost, "/apps/approve/api/tasks/"+strconv.FormatInt(taskID, 10)+"/act", "dta_outsider", map[string]any{
+		"action": "return",
+		"resubmitForm": map[string]any{
+			"leaveType": "年假",
+			"startTime": "2026-07-01 09:00",
+			"endTime":   "2026-07-02 18:00",
+			"days":      1,
+			"reason":    "改好了",
+		},
+	})
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("BUG-05: expected 403 for outsider, got %d", rec.Code)
+	}
+
+	// BUG-05: initiator calling /tasks/:id/act action=return + invalid resubmitForm gets 400
+	rec = doReq(h, http.MethodPost, "/apps/approve/api/tasks/"+strconv.FormatInt(taskID, 10)+"/act", "dta_user", map[string]any{
+		"action":       "return",
+		"resubmitForm": map[string]any{"days": -1},
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("BUG-05: expected 400 for invalid resubmitForm via /tasks/:id/act, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// BUG-05: initiator calling /tasks/:id/act action=return + valid resubmitForm succeeds 200 and reopens approval!
+	rec = doReq(h, http.MethodPost, "/apps/approve/api/tasks/"+strconv.FormatInt(taskID, 10)+"/act", "dta_user", map[string]any{
+		"action": "return",
+		"resubmitForm": map[string]any{
+			"leaveType": "年假",
+			"startTime": "2026-07-01 09:00",
+			"endTime":   "2026-07-02 18:00",
+			"days":      1.5,
+			"reason":    "已修正天数",
+		},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("BUG-05: expected 200 on initiator resubmit via /tasks/:id/act, got %d %s", rec.Code, rec.Body.String())
+	}
+
+	// BUG-03 HTTP check: approver 3 adds admin (user 1) via addsign -> user 1 approves -> appears in box=done & counts.done
+	detRec2 := doReq(h, http.MethodGet, "/apps/approve/api/insts/"+strconv.FormatInt(instID, 10), "dta_approver", nil)
+	_ = json.Unmarshal(detRec2.Body.Bytes(), &detResp)
+	taskID2 := detResp.Data.ActiveTask.ID
+
+	rec = doReq(h, http.MethodPost, "/apps/approve/api/tasks/"+strconv.FormatInt(taskID2, 10)+"/act", "dta_approver", map[string]any{
+		"action":    "addsign",
+		"addsignTo": []int64{1},
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("addsign: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = doReq(h, http.MethodPost, "/apps/approve/api/tasks/"+strconv.FormatInt(taskID2, 10)+"/act", "dta_admin", map[string]any{
+		"action":  "approve",
+		"comment": "加签通过",
+	})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("addsign approve: %d %s", rec.Code, rec.Body.String())
+	}
+	doneRec := doReq(h, http.MethodGet, "/apps/approve/api/insts?box=done", "dta_admin", nil)
+	if !strings.Contains(doneRec.Body.String(), `"total":1`) {
+		t.Fatalf("BUG-03: expected addsign user in box=done, got %s", doneRec.Body.String())
+	}
+	cntRec := doReq(h, http.MethodGet, "/apps/approve/api/counts", "dta_admin", nil)
+	if !strings.Contains(cntRec.Body.String(), `"done":1`) {
+		t.Fatalf("BUG-03: expected counts.done=1 for addsign user, got %s", cntRec.Body.String())
+	}
+}

@@ -85,13 +85,24 @@ func parseTS(s string) (time.Time, bool) {
 	for _, layout := range []string{
 		"2006-01-02 15:04:05",
 		"2006-01-02T15:04:05",
-		time.RFC3339,
 	} {
-		if ts, err := time.Parse(layout, s); err == nil {
+		if ts, err := time.ParseInLocation(layout, s, time.UTC); err == nil {
 			return ts, true
 		}
 	}
+	if ts, err := time.Parse(time.RFC3339, s); err == nil {
+		return ts, true
+	}
 	return time.Time{}, false
+}
+
+// formatLocalTime converts a stored UTC timestamp string into the process's local timezone (TZ).
+func formatLocalTime(s string) string {
+	ts, ok := parseTS(s)
+	if !ok {
+		return s
+	}
+	return ts.In(time.Local).Format("2006-01-02 15:04:05")
 }
 
 func fmtDuration(from string, to *string, t i18n.TFunc) string {
@@ -139,7 +150,7 @@ func optMatch(optVal, actual any) bool {
 	return false
 }
 
-func formatField(f model.FieldDef, val any, ctx fmtCtx) string {
+func formatField(f model.FieldDef, val any, ctx fmtCtx) any {
 	if val == nil {
 		return ""
 	}
@@ -147,6 +158,11 @@ func formatField(f model.FieldDef, val any, ctx fmtCtx) string {
 		return ""
 	}
 	switch f.Type {
+	case "number", "money":
+		if n, ok := form.ToFloat64(val); ok {
+			return n
+		}
+		return fmt.Sprint(val)
 	case "select":
 		for _, o := range f.Options {
 			if optMatch(o.Value, val) {
@@ -414,8 +430,8 @@ func BuildXLSX(
 			deptName = deptNames[*r.DeptID]
 		}
 		finStr := ""
-		if r.FinishedAt != nil {
-			finStr = *r.FinishedAt
+		if r.FinishedAt != nil && *r.FinishedAt != "" {
+			finStr = formatLocalTime(*r.FinishedAt)
 		}
 		lastHandler := ""
 		lastComment := ""
@@ -438,7 +454,7 @@ func BuildXLSX(
 			nick(r.InitiatorID),
 			deptName,
 			statusLabel(r.Status, t),
-			r.CreatedAt,
+			formatLocalTime(r.CreatedAt),
 			finStr,
 			fmtDuration(r.CreatedAt, r.FinishedAt, t),
 			lastHandler,

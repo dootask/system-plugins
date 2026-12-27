@@ -198,6 +198,12 @@ func DeleteDef(q DBTX, id int64) (bool, error) {
 	return n > 0, nil
 }
 
+func CountInstsByDef(q DBTX, defID int64) (int, error) {
+	var c int
+	err := q.QueryRow("SELECT COUNT(*) FROM proc_inst WHERE def_id = ?", defID).Scan(&c)
+	return c, err
+}
+
 // ───────────────────────── proc_inst ─────────────────────────
 
 type ProcInstInput struct {
@@ -783,8 +789,8 @@ func ListCcForUser(q DBTX, userid int64) ([]model.ProcActorRow, error) {
 func ListDoneForUser(q DBTX, userid int64) ([]model.ProcActorRow, error) {
 	rows, err := q.Query(
 		`SELECT `+actorCols+` FROM proc_actor
-		 WHERE userid = ? AND role = 'approver'
-		   AND action NOT IN ('pending', 'voided') AND is_system = 0
+		 WHERE userid = ? AND role IN ('approver', 'addsign')
+		   AND action NOT IN ('pending', 'voided', 'skipped') AND is_system = 0
 		 ORDER BY id DESC`,
 		userid,
 	)
@@ -801,6 +807,19 @@ func ListDoneForUser(q DBTX, userid int64) ([]model.ProcActorRow, error) {
 		out = append(out, *a)
 	}
 	return out, rows.Err()
+}
+
+// TaskHasAddsign reports whether a task has any addsign actors attached.
+func TaskHasAddsign(q DBTX, taskID int64) (bool, error) {
+	var one int
+	err := q.QueryRow("SELECT 1 FROM proc_actor WHERE task_id = ? AND role = 'addsign' LIMIT 1", taskID).Scan(&one)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // ───────────────────────── proc_event ─────────────────────────

@@ -754,9 +754,23 @@ func (h *Handler) handleDeleteDef(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, t("server.err.missingDefId"))
 		return
 	}
-	deleted, err := repo.DeleteDef(h.dbMgr.DB(), id)
+	conn := h.dbMgr.DB()
+	def, err := repo.GetDef(conn, id)
 	if err != nil {
-		writeError(w, http.StatusBadRequest, err.Error())
+		writeError(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if def == nil {
+		writeError(w, http.StatusNotFound, t("server.err.defNotFound"))
+		return
+	}
+	if cnt, err := repo.CountInstsByDef(conn, id); err == nil && cnt > 0 {
+		writeError(w, http.StatusBadRequest, t("server.err.defInUse"))
+		return
+	}
+	deleted, err := repo.DeleteDef(conn, id)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, t("server.err.defInUse"))
 		return
 	}
 	if !deleted {
@@ -1217,12 +1231,17 @@ func (h *Handler) handleActTask(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	isInitiatorResubmit := body.Action == "return" &&
+		len(body.ResubmitForm) > 0 &&
+		u.UserID == inst.InitiatorID &&
+		inst.State == model.InstStatePending
+
 	if body.Action == "withdraw" {
 		if u.UserID != inst.InitiatorID {
 			writeError(w, http.StatusForbidden, t("server.err.withdrawOwnOnly"))
 			return
 		}
-	} else {
+	} else if !isInitiatorResubmit {
 		pending, _ := repo.ListPendingByTask(conn, taskID)
 		isPending := false
 		for _, a := range pending {
@@ -1239,10 +1258,48 @@ func (h *Handler) handleActTask(w http.ResponseWriter, r *http.Request) {
 
 	token := auth.GetRequestToken(r)
 	def, _ := repo.GetDef(conn, inst.DefID)
+	var schema model.FormSchema
 	var flowNodes string
 	if def != nil {
+		_ = json.Unmarshal([]byte(def.FormSchema), &schema)
 		flowNodes = def.FlowNodes
 	}
+
+	if isInitiatorResubmit {
+		fd := form.DropBlankRows(schema, body.ResubmitForm)
+		if valid, errs := form.ValidateForm(schema, fd, t); !valid {
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error":  t("server.err.formInvalid"),
+				"errors": errs,
+			})
+			return
+		}
+		deps := engine.BuildDeps(r.Context(), h.dootask, token, engine.RoleIDsOfDef(flowNodes), u.UserID)
+		eng := engine.New(conn, deps)
+		prevTask, _ := repo.GetActiveTask(conn, inst.ID)
+		var prevTaskID *int64
+		if prevTask != nil {
+			id := prevTask.ID
+			prevTaskID = &id
+		}
+		prevActors, _ := repo.ListActorsByInst(conn, inst.ID)
+		prevCc := make(map[int64]bool)
+		for _, a := range prevActors {
+			if a.Role == "cc" {
+				prevCc[a.UserID] = true
+			}
+		}
+		if err := eng.Resubmit(inst.ID, fd, ""); err != nil {
+			handleEngineErr(w, err, t, "server.err.resubmitFailed")
+			return
+		}
+		h.persistAttachments(inst.ID, schema, fd, u.UserID)
+		h.notifier.NotifyOnAdvance(r.Context(), conn, inst.ID, prevTaskID, token, t, prevCc)
+		h.notifier.NotifyResult(r.Context(), conn, inst.ID, token, t)
+		writeOK(w, map[string]any{"ok": true})
+		return
+	}
+
 	deps := engine.BuildDeps(r.Context(), h.dootask, token, engine.RoleIDsOfDef(flowNodes), u.UserID)
 	eng := engine.New(conn, deps)
 
@@ -1276,11 +1333,20 @@ func (h *Handler) handleActTask(w http.ResponseWriter, r *http.Request) {
 		handleEngineErr(w, err, t, "server.err.actFailed")
 		return
 	}
-	if body.Action == "return" && u.UserID == inst.InitiatorID {
-		if err := eng.Resubmit(inst.ID, body.ResubmitForm, ""); err != nil {
+	if body.Action == "return" && u.UserID == inst.InitiatorID && len(body.ResubmitForm) > 0 {
+		fd := form.DropBlankRows(schema, body.ResubmitForm)
+		if valid, errs := form.ValidateForm(schema, fd, t); !valid {
+			writeJSON(w, http.StatusBadRequest, map[string]any{
+				"error":  t("server.err.formInvalid"),
+				"errors": errs,
+			})
+			return
+		}
+		if err := eng.Resubmit(inst.ID, fd, ""); err != nil {
 			handleEngineErr(w, err, t, "server.err.actFailed")
 			return
 		}
+		h.persistAttachments(inst.ID, schema, fd, u.UserID)
 	}
 
 	h.notifier.NotifyOnAdvance(r.Context(), conn, inst.ID, prevTaskID, token, t, prevCc)
@@ -1324,9 +1390,20 @@ func (h *Handler) handleResubmitInst(w http.ResponseWriter, r *http.Request) {
 		_ = json.Unmarshal([]byte(def.FormSchema), &schema)
 		flowNodes = def.FlowNodes
 	}
-	var fd map[string]any
-	if body.FormData != nil {
-		fd = form.DropBlankRows(schema, body.FormData)
+	fd := body.FormData
+	if fd == nil {
+		fd = make(map[string]any)
+		if inst.FormData != "" {
+			_ = json.Unmarshal([]byte(inst.FormData), &fd)
+		}
+	}
+	fd = form.DropBlankRows(schema, fd)
+	if valid, errs := form.ValidateForm(schema, fd, t); !valid {
+		writeJSON(w, http.StatusBadRequest, map[string]any{
+			"error":  t("server.err.formInvalid"),
+			"errors": errs,
+		})
+		return
 	}
 
 	deps := engine.BuildDeps(r.Context(), h.dootask, token, engine.RoleIDsOfDef(flowNodes), u.UserID)
@@ -1350,9 +1427,7 @@ func (h *Handler) handleResubmitInst(w http.ResponseWriter, r *http.Request) {
 		handleEngineErr(w, err, t, "server.err.resubmitFailed")
 		return
 	}
-	if fd != nil {
-		h.persistAttachments(instID, schema, fd, u.UserID)
-	}
+	h.persistAttachments(instID, schema, fd, u.UserID)
 	h.notifier.NotifyOnAdvance(r.Context(), conn, instID, prevTaskID, token, t, prevCc)
 	h.notifier.NotifyResult(r.Context(), conn, instID, token, t)
 	writeOK(w, map[string]any{"ok": true})

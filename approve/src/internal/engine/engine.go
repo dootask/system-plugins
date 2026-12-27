@@ -452,6 +452,19 @@ func (e *Engine) requirePendingActor(tx repo.DBTX, taskID, actorID int64) (*mode
 	return nil, NewError("engine.notPending")
 }
 
+func closePendingActorsAsSkipped(tx repo.DBTX, taskID int64) error {
+	pending, err := repo.ListPendingByTask(tx, taskID)
+	if err != nil {
+		return err
+	}
+	for _, a := range pending {
+		if err := repo.SetActorAction(tx, a.ID, "skipped", nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (e *Engine) doApprove(tx repo.DBTX, row *model.ProcInstRow, seq []model.NodeInfo, task *model.ProcTaskRow, actorID int64, opts ActOptions) error {
 	if task == nil {
 		return NewError("engine.noActiveTask")
@@ -463,6 +476,10 @@ func (e *Engine) doApprove(tx repo.DBTX, row *model.ProcInstRow, seq []model.Nod
 	mode := task.ApproveMode
 	if task.NodeSeqIdx >= 0 && task.NodeSeqIdx < len(seq) && seq[task.NodeSeqIdx].ApproveMode != "" {
 		mode = seq[task.NodeSeqIdx].ApproveMode
+	}
+	hasAddsign, err := repo.TaskHasAddsign(tx, task.ID)
+	if err != nil {
+		return err
 	}
 
 	cPtr := commentPtr(opts)
@@ -484,7 +501,9 @@ func (e *Engine) doApprove(tx repo.DBTX, row *model.ProcInstRow, seq []model.Nod
 	if err != nil {
 		return err
 	}
-	if mode == "or" && updated.PendingCount > 0 {
+	// Pure or-sign completes on first approval; however if runtime addsign actors were added
+	// to this task, all pending approvers (original + addsign) must approve via pending_count decrement.
+	if mode == "or" && !hasAddsign && updated.PendingCount > 0 {
 		if _, err := tx.Exec("UPDATE proc_task SET pending_count = 0 WHERE id = ?", task.ID); err != nil {
 			return err
 		}
@@ -501,6 +520,10 @@ func (e *Engine) doApprove(tx repo.DBTX, row *model.ProcInstRow, seq []model.Nod
 		return nil
 	}
 
+	// Close any remaining pending actors (e.g. non-acting peers on an or-sign node) as skipped.
+	if err := closePendingActorsAsSkipped(tx, task.ID); err != nil {
+		return err
+	}
 	if err := repo.FinishTask(tx, task.ID, "approved", cPtr); err != nil {
 		return err
 	}
@@ -517,6 +540,9 @@ func (e *Engine) doReject(tx repo.DBTX, row *model.ProcInstRow, task *model.Proc
 	}
 	cPtr := commentPtr(opts)
 	if err := repo.SetActorAction(tx, actor.ID, "rejected", cPtr); err != nil {
+		return err
+	}
+	if err := closePendingActorsAsSkipped(tx, task.ID); err != nil {
 		return err
 	}
 	if err := repo.FinishTask(tx, task.ID, "rejected", cPtr); err != nil {
@@ -552,8 +578,27 @@ func (e *Engine) doReturn(tx repo.DBTX, row *model.ProcInstRow, seq []model.Node
 	if err != nil {
 		return err
 	}
+
+	target := strings.TrimSpace(opts.ReturnTo)
+	targetIdx := -1
+	if target != "" && target != "start" && target != "initiator" {
+		for i := 0; i < task.NodeSeqIdx && i < len(seq); i++ {
+			n := seq[i]
+			if n.NodeID == target && n.Type == "approver" && !n.IsSystem && len(n.ApproverIDs) > 0 {
+				targetIdx = i
+				break
+			}
+		}
+		if targetIdx < 0 {
+			return NewError("engine.returnInvalidTarget", map[string]any{"target": target})
+		}
+	}
+
 	cPtr := commentPtr(opts)
 	if err := repo.SetActorAction(tx, actor.ID, "returned", cPtr); err != nil {
+		return err
+	}
+	if err := closePendingActorsAsSkipped(tx, task.ID); err != nil {
 		return err
 	}
 	if err := repo.FinishTask(tx, task.ID, "rejected", cPtr); err != nil {
@@ -569,6 +614,12 @@ func (e *Engine) doReturn(tx repo.DBTX, row *model.ProcInstRow, seq []model.Node
 	}); err != nil {
 		return err
 	}
+
+	if targetIdx >= 0 {
+		// Return to specified predecessor approver node: reopen it with fresh task & pending actors.
+		return e.openNode(tx, row, seq, targetIdx)
+	}
+
 	state := model.InstStatePending
 	status := "running"
 	zero := 0
@@ -646,8 +697,14 @@ func (e *Engine) doTransfer(tx repo.DBTX, row *model.ProcInstRow, task *model.Pr
 	if err != nil {
 		return err
 	}
-	msg := fmt.Sprintf("转交给 %d", opts.TransferTo)
-	if err := repo.SetActorAction(tx, actor.ID, "approved", &msg); err != nil {
+	trimmedComment := strings.TrimSpace(opts.Comment)
+	actorMsg := fmt.Sprintf("转交给 %d", opts.TransferTo)
+	eventRem := strconv.FormatInt(opts.TransferTo, 10)
+	if trimmedComment != "" {
+		actorMsg = fmt.Sprintf("转交给 %d：%s", opts.TransferTo, trimmedComment)
+		eventRem = actorMsg
+	}
+	if err := repo.SetActorAction(tx, actor.ID, "transferred", &actorMsg); err != nil {
 		return err
 	}
 	if _, err := repo.CreateActor(tx, repo.ProcActorInput{
@@ -660,13 +717,13 @@ func (e *Engine) doTransfer(tx repo.DBTX, row *model.ProcInstRow, task *model.Pr
 	}); err != nil {
 		return err
 	}
-	rem := strconv.FormatInt(opts.TransferTo, 10)
 	_, err = repo.AddEvent(tx, repo.ProcEventInput{
-		InstID:  row.ID,
-		TaskID:  &task.ID,
-		ActorID: actorID,
-		Action:  "transfer",
-		Remark:  &rem,
+		InstID:      row.ID,
+		TaskID:      &task.ID,
+		ActorID:     actorID,
+		Action:      "transfer",
+		Remark:      &eventRem,
+		Attachments: opts.Attachments,
 	})
 	return err
 }
@@ -678,8 +735,23 @@ func (e *Engine) doAddsign(tx repo.DBTX, row *model.ProcInstRow, task *model.Pro
 	if len(opts.AddsignTo) == 0 {
 		return NewError("engine.addsignNeedTarget")
 	}
-	parts := make([]string, 0, len(opts.AddsignTo))
+	if _, err := e.requirePendingActor(tx, task.ID, actorID); err != nil {
+		return err
+	}
+	// Deduplicate addsign targets while preserving order.
+	seen := make(map[int64]bool, len(opts.AddsignTo))
+	targets := make([]int64, 0, len(opts.AddsignTo))
 	for _, uid := range opts.AddsignTo {
+		if uid > 0 && !seen[uid] {
+			seen[uid] = true
+			targets = append(targets, uid)
+		}
+	}
+	if len(targets) == 0 {
+		return NewError("engine.addsignNeedTarget")
+	}
+	parts := make([]string, 0, len(targets))
+	for _, uid := range targets {
 		if _, err := repo.CreateActor(tx, repo.ProcActorInput{
 			InstID:     row.ID,
 			TaskID:     &task.ID,
@@ -692,7 +764,7 @@ func (e *Engine) doAddsign(tx repo.DBTX, row *model.ProcInstRow, task *model.Pro
 		}
 		parts = append(parts, strconv.FormatInt(uid, 10))
 	}
-	n := len(opts.AddsignTo)
+	n := len(targets)
 	if _, err := tx.Exec(
 		"UPDATE proc_task SET total_approvers = total_approvers + ?, pending_count = pending_count + ? WHERE id = ?",
 		n, n, task.ID,
@@ -701,11 +773,12 @@ func (e *Engine) doAddsign(tx repo.DBTX, row *model.ProcInstRow, task *model.Pro
 	}
 	rem := strings.Join(parts, ",")
 	_, err := repo.AddEvent(tx, repo.ProcEventInput{
-		InstID:  row.ID,
-		TaskID:  &task.ID,
-		ActorID: actorID,
-		Action:  "addsign",
-		Remark:  &rem,
+		InstID:      row.ID,
+		TaskID:      &task.ID,
+		ActorID:     actorID,
+		Action:      "addsign",
+		Remark:      &rem,
+		Attachments: opts.Attachments,
 	})
 	return err
 }

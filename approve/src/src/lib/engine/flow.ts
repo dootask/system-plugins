@@ -302,27 +302,29 @@ export function expandFlow(
   })
 
   // 若根本身是 start，从其 childNode 开始；否则从根开始。
-  let cur: FlowNode | null | undefined =
+  const start: FlowNode | null | undefined =
     root.type === 'start' ? root.childNode : root
 
-  while (cur) {
-    if (cur.type === 'route') {
-      const branches = cur.conditionNodes ?? []
-      const hit = pickBranch(branches, ctx.formData)
-      if (!hit) {
-        throw new EngineError('engine.flow.noMatchBranch', {
-          nodeId: cur.nodeId,
-        })
+  // 递归展开 childNode 链，保证条件分支合流后的 route.childNode 公共后续节点不被丢弃。
+  const walk = (node: FlowNode | null | undefined): void => {
+    for (let cur: FlowNode | null | undefined = node; cur; cur = cur.childNode) {
+      if (cur.type === 'route') {
+        const branches = cur.conditionNodes ?? []
+        const hit = pickBranch(branches, ctx.formData)
+        if (!hit) {
+          throw new EngineError('engine.flow.noMatchBranch', {
+            nodeId: cur.nodeId,
+          })
+        }
+        walk(hit.childNode)
+        continue
       }
-      // 命中分支的 childNode 接续展平（route 节点自身不进入序列）。
-      cur = hit.childNode
-      continue
+      if (cur.type === 'approver' || cur.type === 'notifier') {
+        for (const ni of expandActor(cur, ctx)) seq.push(ni)
+      }
     }
-    if (cur.type === 'approver' || cur.type === 'notifier') {
-      for (const ni of expandActor(cur, ctx)) seq.push(ni)
-    }
-    cur = cur.childNode
   }
+  walk(start)
 
   return seq
 }

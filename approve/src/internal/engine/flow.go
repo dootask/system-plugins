@@ -330,26 +330,37 @@ func ExpandFlow(root *model.FlowNode, ctx ExpandContext) ([]model.NodeInfo, erro
 		Name:        startName,
 	})
 
-	var cur *model.FlowNode
+	var start *model.FlowNode
 	if root.Type == "start" {
-		cur = root.ChildNode
+		start = root.ChildNode
 	} else {
-		cur = root
+		start = root
 	}
 
-	for cur != nil {
-		if cur.Type == "route" {
-			hit := pickBranch(cur.ConditionNodes, ctx.FormData)
-			if hit == nil {
-				return nil, NewError("engine.flow.noMatchBranch", i18n.Params{"nodeId": cur.NodeID})
+	// Recursively walk childNode chains so post-route merged nodes (route.ChildNode)
+	// are preserved even across nested conditional routes.
+	var walk func(node *model.FlowNode) error
+	walk = func(node *model.FlowNode) error {
+		for cur := node; cur != nil; cur = cur.ChildNode {
+			if cur.Type == "route" {
+				hit := pickBranch(cur.ConditionNodes, ctx.FormData)
+				if hit == nil {
+					return NewError("engine.flow.noMatchBranch", i18n.Params{"nodeId": cur.NodeID})
+				}
+				if err := walk(hit.ChildNode); err != nil {
+					return err
+				}
+				continue
 			}
-			cur = hit.ChildNode
-			continue
+			if cur.Type == "approver" || cur.Type == "notifier" {
+				seq = append(seq, expandActor(cur, ctx)...)
+			}
 		}
-		if cur.Type == "approver" || cur.Type == "notifier" {
-			seq = append(seq, expandActor(cur, ctx)...)
-		}
-		cur = cur.ChildNode
+		return nil
+	}
+
+	if err := walk(start); err != nil {
+		return nil, err
 	}
 	return seq, nil
 }

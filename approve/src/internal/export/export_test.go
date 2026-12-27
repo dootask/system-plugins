@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/xuri/excelize/v2"
 
@@ -97,5 +98,78 @@ func TestBuildXLSXWithDynamicFieldsAndVoidFilter(t *testing.T) {
 	_, rowCount2, total2, err := BuildXLSX(context.Background(), mgr.DB(), nil, "", repo.ExportFilter{Statuses: []string{"voided"}}, i18n.MakeT("en"))
 	if err != nil || rowCount2 != 1 || total2 != 1 {
 		t.Fatalf("expected 1 voided row, got rows=%d total=%d err=%v", rowCount2, total2, err)
+	}
+}
+
+func TestBug08NumericCellsAndLocalTimezoneExport(t *testing.T) {
+	origLocal := time.Local
+	cst := time.FixedZone("CST", 8*3600)
+	time.Local = cst
+	t.Cleanup(func() { time.Local = origLocal })
+
+	mgr, err := db.Open(filepath.Join(t.TempDir(), "exp_num.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer mgr.Close()
+
+	schema := model.FormSchema{
+		{Key: "amount", Type: "money", Label: "金额"},
+		{Key: "days", Type: "number", Label: "天数"},
+	}
+	flow := model.FlowNode{
+		NodeID: "start", Type: "start",
+		ChildNode: &model.FlowNode{
+			NodeID: "a1", Type: "approver", SetType: "specific", ApproveMode: "or", UserIDs: []int64{2},
+		},
+	}
+	fsJSON, _ := json.Marshal(schema)
+	fnJSON, _ := json.Marshal(flow)
+	def, err := repo.CreateDef(mgr.DB(), repo.ProcDefInput{
+		Name: "报销", Category: "finance", FormSchema: string(fsJSON), FlowNodes: string(fnJSON),
+	}, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	eng := engine.New(mgr.DB(), engine.Deps{})
+	id1, err := eng.Start(def.ID, map[string]any{"amount": 120.5, "days": 2}, engine.Starter{UserID: 10}, "报销1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id2, err := eng.Start(def.ID, map[string]any{"amount": "79.5", "days": "3"}, engine.Starter{UserID: 10}, "报销2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Pin UTC timestamps in SQLite to verify UTC -> CST (+8h) conversion.
+	_, _ = mgr.DB().Exec("UPDATE proc_inst SET created_at = '2026-06-01 01:30:00', finished_at = '2026-06-01 02:30:00' WHERE id IN (?, ?)", id1, id2)
+
+	data, rowCount, _, err := BuildXLSX(context.Background(), mgr.DB(), nil, "", repo.ExportFilter{DefID: def.ID}, i18n.MakeT("zh"))
+	if err != nil || rowCount != 2 {
+		t.Fatalf("BuildXLSX: rows=%d err=%v", rowCount, err)
+	}
+
+	wb, err := excelize.OpenReader(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer wb.Close()
+
+	// Verify numeric cell type on M2 (amount) & N2 (days) and formula =SUM(M2:M3) == 200
+	ct, err := wb.GetCellType("审批数据", "M2")
+	if err != nil || ct == excelize.CellTypeSharedString || ct == excelize.CellTypeInlineString {
+		t.Fatalf("expected numeric cell type for money column M2, got %v (err=%v)", ct, err)
+	}
+	_ = wb.SetCellFormula("审批数据", "M4", "SUM(M2:M3)")
+	sumVal, err := wb.CalcCellValue("审批数据", "M4")
+	if err != nil || sumVal != "200" {
+		t.Fatalf("expected SUM(M2:M3)=200, got %q (err=%v)", sumVal, err)
+	}
+
+	// Verify created_at (H2) and finished_at (I2) converted from UTC 01:30 / 02:30 -> CST 09:30 / 10:30
+	createdCell, _ := wb.GetCellValue("审批数据", "H2")
+	finishedCell, _ := wb.GetCellValue("审批数据", "I2")
+	if createdCell != "2026-06-01 09:30:00" || finishedCell != "2026-06-01 10:30:00" {
+		t.Fatalf("expected CST local times 09:30/10:30, got created=%q finished=%q", createdCell, finishedCell)
 	}
 }

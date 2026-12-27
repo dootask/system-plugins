@@ -96,6 +96,7 @@ export const detail = {
   'detail.action.approved': { zh: '已同意', en: 'Approved' },
   'detail.action.rejected': { zh: '已拒绝', en: 'Rejected' },
   'detail.action.returned': { zh: '已退回', en: 'Returned' },
+  'detail.action.transferred': { zh: '已转交', en: 'Transferred' },
   'detail.action.withdrawn': { zh: '已撤回', en: 'Withdrawn' },
   'detail.action.skipped': { zh: '未处理', en: 'Not Handled' },
 

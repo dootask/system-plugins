@@ -90,6 +90,10 @@ const ACTION_META: Partial<Record<string, { labelKey: MsgKey; cls: string }>> =
       labelKey: 'detail.action.returned',
       cls: 'bg-warning-soft text-warning-text',
     },
+    transferred: {
+      labelKey: 'detail.action.transferred',
+      cls: 'bg-muted text-muted-foreground',
+    },
     withdrawn: {
       labelKey: 'detail.action.withdrawn',
       cls: 'bg-muted text-muted-foreground',
