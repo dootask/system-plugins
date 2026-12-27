@@ -1,7 +1,7 @@
 name: FileView
 description:
-  en: A plugin that provides a file viewer for viewing various file formats.
-  zh: 一个用于查看多种文件格式的插件。
+  en: Online multi-format file viewer for PDFs, Office files, CAD drawings, and archives without downloading.
+  zh: 多格式文件在线预览，免下载查看 PDF、办公文档、CAD 与压缩包。
 author: Community
 website: https://kkview.cn/
 tags:

@@ -1,19 +1,34 @@
-# Minder Mind Map Plugin
+# Minder
 
-## Overview
-
-The Minder Plugin provides mind mapping capabilities within DooTask. Users can create, view, and edit mind maps directly on the platform, helping to clarify ideas, plan projects, and improve team collaboration.
+Create and organize mind maps right inside DooTask to brainstorm ideas, break down plans, and turn scattered thoughts into clear visual structures.
 
 ## Key Features
 
-* Built-in mind map editor: Create and edit mind maps directly within DooTask
-* Diverse node styles: Support for text, icons, colors, and more to meet various expression needs
-* Smooth operation: Drag-and-drop, zoom, and keyboard shortcuts for efficient editing
-* Diagram management: Export, save, and access version history
+- **Native Workspace Mind Mapping**: Create, open, and edit mind maps directly inside DooTask files and project folders with no extra software.
+- **Rich Node Styles & Layouts**: Customize branches with icons, priority and progress markers, color themes, and flexible layouts for clear hierarchy.
+- **Fast Keyboard-Driven Editing**: Reorganize nodes with drag-and-drop, smooth zoom, keyboard shortcuts, and a Spacebar quick menu.
+- **AI Node Assistance**: Select any node to summon the AI quick bar for expanding ideas, summarizing branches, or polishing phrasing.
+- **Dark Mode & Version History**: Automatically adapts to light and dark themes with eye-friendly palettes, plus easy saving, export, and version history.
 
-## Installation
+## Ideal For
 
-1. Find and install this plugin from the DooTask App Store
-2. The plugin will be enabled automatically after installation—no extra steps required
-3. Default settings are optimized for most scenarios; you can further customize them in the plugin settings if needed
-4. ⚠️ The plugin is large (about 20MB); installation may take some time. Please check the installation log for progress
+- Brainstorming & Planning: capture ideas rapidly, structure product requirements, and break down project deliverables
+- Meeting Notes & Study Maps: organize key takeaways into clean visual outlines that are easy to revisit
+- Team Alignment: share structured mind maps directly in the workspace so everyone grasps priorities at a glance
+
+## Quick Start
+
+1. Install and enable Minder from the DooTask App Store.
+2. Open Files or a project folder and create a new mind map to launch the online editor.
+3. Add branches with shortcuts, style your nodes, and save or share the map with your team.
+
+<!-- github-only-start -->
+---
+
+## About DooTask
+
+This plugin is built for **[DooTask](https://github.com/kuaifan/dootask)**, an open-source project collaboration and team messaging platform. Install it with one click from the DooTask App Store.
+
+- Main Repository: [https://github.com/kuaifan/dootask](https://github.com/kuaifan/dootask)
+- Website: [https://www.dootask.com](https://www.dootask.com)
+<!-- github-only-end -->

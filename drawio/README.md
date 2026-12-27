@@ -1,20 +1,34 @@
-# Drawio Diagram Plugin
+# Drawio
 
-## Overview
-
-The Drawio Plugin enables diagram creation and editing within DooTask. Users can directly create, view, and manage diagrams on the platform, making it ideal for requirements analysis, system design, business process modeling, and more. This greatly enhances team communication and collaboration.
+Create and manage professional flowcharts and diagrams right inside DooTask—no external software needed—making requirements review and process modeling effortless.
 
 ## Key Features
 
-* Built-in Drawio editor: Create and edit diagrams directly within DooTask—no need to switch platforms
-* Supports multiple diagram types: Flowcharts, mind maps, UML, network diagrams, and more
-* Visual diagram management: Save diagrams, view version history, and share with others
-* User-friendly: Smooth editing experience with drag-and-drop, zoom, and keyboard shortcuts
-* Collaboration-ready: Team members can view and co-edit diagrams online
+- **Native Workspace Editor**: Create and edit diagrams directly within DooTask files and projects without switching apps.
+- **Rich Shape Libraries & Templates**: Choose from built-in shapes and templates for flowcharts, architecture diagrams, UML, network maps, org charts, and wireframes.
+- **Smooth Canvas Controls**: Enjoy drag-and-drop connectors, automatic alignment, zoom, and keyboard shortcuts for clean, crisp layouts.
+- **AI Selection Assistance**: Select shapes or connectors to open the AI quick bar and context menu for refining labels and improving structure.
+- **File History & Multi-Format Export**: Save diagrams directly to team storage with version history, team sharing, and image or PDF export.
 
-## Installation
+## Ideal For
 
-1. Find and install this plugin from the DooTask App Store
-2. The plugin will be enabled automatically after installation—no extra steps required
-3. Default settings are optimized for most scenarios; you can further customize them in the plugin settings if needed
-4. ⚠️ The plugin is large (about 700MB); installation may take some time. Please check the installation log for progress
+- Product & Business Teams: map business processes, swimlanes, and wireframes for clear cross-team alignment
+- Engineering & Design Teams: build system topology, data models, and sequence diagrams stored alongside project files
+- Operations & Leadership: create org charts, roadmaps, and presentation visuals quickly inside the workspace
+
+## Quick Start
+
+1. Install and enable Drawio from the DooTask App Store.
+2. Open Files or a project folder and create a new diagram file to launch the canvas.
+3. Drag shapes and connectors to build your diagram, save it, and share with teammates anytime.
+
+<!-- github-only-start -->
+---
+
+## About DooTask
+
+This plugin is built for **[DooTask](https://github.com/kuaifan/dootask)**, an open-source project collaboration and team messaging platform. Install it with one click from the DooTask App Store.
+
+- Main Repository: [https://github.com/kuaifan/dootask](https://github.com/kuaifan/dootask)
+- Website: [https://www.dootask.com](https://www.dootask.com)
+<!-- github-only-end -->

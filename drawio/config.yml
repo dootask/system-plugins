@@ -1,7 +1,7 @@
 name: Drawio
 description:
-  en: A powerful diagramming tool.
-  zh: 一款功能强大的流程图绘制工具。
+  en: Built-in online diagram editor for flowcharts, architecture diagrams, UML, and team collaboration.
+  zh: 内置在线绘图工具，支持流程图、架构图、UML 绘制与团队共享协作。
 author: Community
 website: https://www.drawio.com/
 github: https://github.com/jgraph/drawio

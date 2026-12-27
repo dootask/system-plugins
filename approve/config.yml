@@ -2,8 +2,8 @@ name:
   en: Approval
   zh: 审批中心
 description:
-  en: Support various leave, overtime, and business trip requests.
-  zh: 支持各类请假、加班、外出等申请。
+  en: Enterprise approval workflows with custom forms, conditional routing, delegation, and Excel export.
+  zh: 企业流程审批中心，支持自定义表单、条件流程、加签转交与报表导出。
 author: DooTask
 website: https://www.dootask.com/
 tags:

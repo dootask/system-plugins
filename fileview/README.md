@@ -1,21 +1,33 @@
-# FileView File Preview Plugin
+# FileView
 
-## Overview
-
-The FileView Plugin enables online preview of multiple file formats within DooTask. Users can view documents, images, spreadsheets, and more directly on the platform without downloading, improving work efficiency and collaboration.
+Enable instant online preview for dozens of file formats inside DooTask—open and read documents with a single click without downloading or installing extra apps.
 
 ## Key Features
 
-* Multi-format support: Preview PDFs, images, text files, and more
-* Online preview: Open files quickly in DooTask without downloading
-* Fast loading: Optimized rendering engine ensures smooth and clear previews
-* Simple operation: User-friendly interface with zoom, page turning, full-text search, and more
-* Cross-device compatibility: Preview files on both desktop and mobile devices anytime, anywhere
+- **30+ Common & Professional Formats**: Preview PDF, Word, Excel, PowerPoint, WPS, Visio, CAD drawings, 3D models, e-books, and more directly in the browser.
+- **In-Browser Archive Browsing**: Expand ZIP, RAR, and 7Z archives to inspect folder trees and preview files inside without extracting locally.
+- **Click-to-View Reading Experience**: Open files smoothly from chats, task attachments, or team storage with clean zoom and page navigation controls.
+- **Consistent Desktop & Mobile Access**: Review work documents clearly from laptops or phones while keeping local devices clutter-free and secure.
 
-## Installation
+## Ideal For
 
-1. Find and install this plugin from the DooTask App Store
-2. The plugin will be enabled automatically after installation—no extra steps required
-3. Default settings are optimized for most scenarios; you can further customize them in the plugin settings if needed
-4. ⚠️ The plugin is large (about 630MB); installation may take some time. Please check the installation log for progress
+- Everyday Collaboration: quickly inspect PDF proposals, contracts, and reports shared in chats or tasks
+- Engineering & Design Reviews: open CAD drawings, Visio diagrams, and zipped bundles without installing specialized viewers
+- Mobile & Remote Teams: read workspace documents on mobile devices during travel without downloading large files
 
+## Quick Start
+
+1. Install and enable FileView from the DooTask App Store.
+2. No extra configuration is needed—simply click any supported file in Files, chats, or task attachments.
+3. Browse pages, zoom in, or open files inside archives right in the online viewer.
+
+<!-- github-only-start -->
+---
+
+## About DooTask
+
+This plugin is built for **[DooTask](https://github.com/kuaifan/dootask)**, an open-source project collaboration and team messaging platform. Install it with one click from the DooTask App Store.
+
+- Main Repository: [https://github.com/kuaifan/dootask](https://github.com/kuaifan/dootask)
+- Website: [https://www.dootask.com](https://www.dootask.com)
+<!-- github-only-end -->

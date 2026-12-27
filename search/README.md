@@ -1,39 +1,41 @@
-# Manticore Search Plugin
+# Manticore Search
 
-## Overview
-Manticore Search is a high-performance open-source search engine, providing intelligent file content search capabilities for DooTask. It supports full-text search, KNN vector search, and hybrid search, allowing you to find files through semantic understanding.
+Power DooTask with fast full-text and AI semantic search that looks inside document contents and understands natural-language intent so teams find answers instantly.
+
+<!-- github-only-start -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview_dark.png">
+  <img alt="Manticore Search Preview" src="docs/preview.png">
+</picture>
+<!-- github-only-end -->
 
 ## Key Features
-- **Hybrid Search**: Supports both keyword matching and semantic similarity search
-- **Vector Search**: Built-in KNN vector search with HNSW algorithm
-- **Content Search**: Search file contents, not just filenames
-- **High Performance**: Extremely fast search responses, low resource usage
-- **MySQL Compatible**: Fully compatible with MySQL protocol
-- **Chinese Support**: Built-in Chinese tokenization (ICU)
-- **Status Panel**: Admin-only "Search Status" page showing index coverage, sync progress, and the failure queue at a glance, with one-click operations and a search test bench
 
-## Use Cases
-- Need to search file contents (Word, Excel, PDF, text, etc.)
-- Want to find files using natural language descriptions
-- Need smarter search beyond simple keyword matching
+- **Deep File Content Search**: Search inside Word, Excel, PDF, and text documents—not just filenames or titles.
+- **Hybrid Keyword & Semantic Search**: Combine exact keyword matching with AI intent understanding so natural queries like "financial analysis" surface "Q3 revenue report".
+- **Fast Multilingual Matching**: Optimized for Chinese and English workplace content to deliver responsive results even as team files grow.
+- **Workspace-Wide Discovery**: Enhance global search across files, tasks, projects, messages, and contacts without hunting module by module.
+- **Admin Search Status Panel**: Monitor index coverage, sync progress, and failed items from a dedicated admin dashboard with one-click retry and a live search test bench.
 
-## Search Types
-| Type | Description | Example |
-|------|-------------|---------|
-| Keyword Search | Traditional full-text matching | Search "quarterly report" |
-| Semantic Search | AI understands search intent | Search "financial analysis" finds "Q3 revenue report" |
-| Hybrid Search | Combines both approaches | More accurate results |
+## Ideal For
 
-## Notes
-- After installation, wait for the system to complete file content indexing
-- Semantic/vector search works **out of the box with zero config**: it uses the free DooTask AI embedding model provided by the AI Assistant plugin — no third-party Embedding key required (so the AI Assistant plugin must be installed first)
-- With large volumes of data, the free embedding model may be rate-limited by the gateway; to self-host embeddings, ops can override via `EMBEDDING_BASE_URL` / `EMBEDDING_API_KEY` / `EMBEDDING_MODEL` on the AI Assistant plugin
-- Recommended: at least 2GB available memory
-- Large files (>1MB) may take longer to extract content
-- Lightweight compared to other search solutions
+- All Members: locate past proposals, contracts, and reports using everyday descriptions even when exact titles are forgotten
+- Knowledge Sharing Teams: search across projects, documents, and conversations to reuse existing work faster
+- System Admins: track index health in Search Status, receive anomaly badge alerts, and trigger recovery actions in one click
 
-## Technical Specifications
-- Vector Dimension: 1024 (DooTask AI free embedding model qwen3-embedding:0.6b / bge-m3)
-- Storage Engine: Manticore Search 28.x
-- Index Types: KNN vector index (HNSW) + inverted full-text index
-- Chinese Tokenization: ICU Chinese morphology
+## Quick Start
+
+1. Install and enable Manticore Search from the DooTask App Store (pair with AI Center for automatic semantic search).
+2. Wait briefly while the system indexes existing workspace files and records in the background.
+3. Enter keywords or natural-language queries in the top search bar, and let admins monitor progress in Search Status.
+
+<!-- github-only-start -->
+---
+
+## About DooTask
+
+This plugin is built for **[DooTask](https://github.com/kuaifan/dootask)**, an open-source project collaboration and team messaging platform. Install it with one click from the DooTask App Store.
+
+- Main Repository: [https://github.com/kuaifan/dootask](https://github.com/kuaifan/dootask)
+- Website: [https://www.dootask.com](https://www.dootask.com)
+<!-- github-only-end -->

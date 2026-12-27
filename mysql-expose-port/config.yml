@@ -1,7 +1,7 @@
 name: MysqlExposePort
-description: 
-  en: Expose MySQL database port.
-  zh: 用于暴露 MySQL 数据库端口的插件
+description:
+  en: Admin database utility with customizable MySQL port mapping for on-demand external client access.
+  zh: 数据库运维工具，支持自定义 MySQL 端口映射，便于外部客户端连接。
 author: DooTask
 website: https://www.dootask.com
 tags:

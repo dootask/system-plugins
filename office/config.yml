@@ -1,7 +1,7 @@
 name: OnlyOffice
 description:
-  en: A comprehensive office suite.
-  zh: 一个功能完整的办公套件。
+  en: Online office suite for real-time collaborative editing of Word, Excel, and PowerPoint with AI help.
+  zh: 全功能在线办公套件，支持文档、表格与演示稿多人实时协作及 AI 辅助。
 author: Community
 website: https://www.onlyoffice.com/
 tags:

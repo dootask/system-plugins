@@ -1,21 +1,32 @@
-# Face Recognition Attendance Plugin
+# Face Check-in
 
-## Overview
-
-The Face Recognition Attendance Plugin provides convenient facial recognition check-in capabilities for DooTask. Users can enable face-based attendance to improve check-in efficiency and accuracy. This plugin requires compatible facial recognition hardware for stable operation.
+Connect on-site facial recognition attendance terminals with DooTask Check-in for self-service face enrollment, fast walk-through attendance, and automatic record sync.
 
 ## Key Features
 
-* Efficient check-in: Quickly complete attendance using facial recognition, reducing wait times
-* Device integration: Seamlessly connects with supported facial recognition devices
-* Accurate data: Automatically records check-in times to ensure reliable attendance data
-* User-friendly: Simple interface and smooth workflow, ideal for daily enterprise attendance management
-* Stable and secure: Built on mature facial recognition hardware for system stability and data security
+- **Self-Service Face Enrollment**: Employees upload a clear front-facing photo in Check-in Settings and can update or remove it anytime.
+- **Attendance Terminal Integration**: Connects seamlessly with compatible facial recognition hardware to identify staff automatically without manual imports.
+- **Real-Time Record Sync**: On-site check-ins sync immediately to the DooTask attendance timeline for both employees and HR to review.
+- **Flexible Admin Controls**: Admins toggle Face Check-in in attendance settings and decide whether members can upload their own face photos.
 
-## Installation
+## Ideal For
 
-1. Find and install this plugin from the DooTask App Store
-2. The plugin will be enabled automatically after installation—no extra steps required
-3. Default settings are optimized for most scenarios; you can further customize them in the plugin settings if needed
-4. ⚠️ The plugin is large (about 15MB); installation may take some time. Please check the installation log for progress
+- On-Site Employees: check in quickly at office entrances without waiting in line or carrying access cards
+- HR & Admin Teams: maintain accurate, tamper-resistant attendance logs while eliminating manual spreadsheet reconciliation
 
+## Quick Start
+
+1. Install Face Check-in, connect your compatible facial recognition terminal, and enable Face Check-in in Check-in Settings.
+2. Members open Check-in → Check-in Settings → Face Check-in to upload a clear front-facing photo and save.
+3. Employees scan their face at the on-site terminal each day and see records appear automatically in DooTask.
+
+<!-- github-only-start -->
+---
+
+## About DooTask
+
+This plugin is built for **[DooTask](https://github.com/kuaifan/dootask)**, an open-source project collaboration and team messaging platform. Install it with one click from the DooTask App Store.
+
+- Main Repository: [https://github.com/kuaifan/dootask](https://github.com/kuaifan/dootask)
+- Website: [https://www.dootask.com](https://www.dootask.com)
+<!-- github-only-end -->

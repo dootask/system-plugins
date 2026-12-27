@@ -1,7 +1,7 @@
 name: Face check-in
 description:
-  en: A face recognition check-in tool.
-  zh: 一款支持人脸识别的签到打卡工具。
+  en: Facial recognition attendance tool connecting check-in terminals for enrollment and synced records.
+  zh: 企业人脸识别考勤工具，对接人脸打卡设备，实现成员录脸与考勤自动同步。
 author: DooTask
 website: https://www.dootask.com/
 tags:

@@ -1,20 +1,41 @@
-# Approval Workflow Plugin
+# Approval
 
-## Overview
+Streamline everyday business requests—including leave, overtime, business trips, reimbursements, and seal usage—in one flexible approval workflow center.
 
-The Approval Workflow Plugin provides flexible approval process management for DooTask, suitable for a variety of business scenarios. With this plugin, users can quickly initiate approvals, track progress, and handle requests, improving collaboration efficiency and standardizing workflows.
+<!-- github-only-start -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/preview_dark.png">
+  <img alt="Approval Preview" src="docs/preview.png">
+</picture>
+<!-- github-only-end -->
 
 ## Key Features
 
-* Multiple approval types: Supports common business processes such as leave, reimbursement, business trips, and document stamping
-* Customizable workflows: Configure different approval templates and steps to meet diverse organizational needs
-* Clear approval status: View the progress and history of each approval in real time for full transparency
-* Notification system: Automatically notifies relevant approvers and applicants to prevent missed actions
-* Intuitive interface: Simple and user-friendly, suitable for both desktop and mobile devices
+- **Visual Forms & Conditional Routing**: Design approval templates with rich fields, department lead routing, multi-approver sign-off, CC lists, and value-based conditional branches.
+- **Full Workflow Actions**: Handle real-world exceptions with approve, reject, return for revision and resubmission, withdraw, delegate, add-approver, and admin void actions.
+- **Live Tracking & Instant Alerts**: Track every approval step with a complete history while bot notification cards keep approvers and applicants updated in real time.
+- **Comments & Attachments**: Discuss details directly inside approval records and attach supporting documents so all context stays together.
+- **Insights, Excel Export & Backup**: View approval summary statistics, export records to Excel in one click, and back up or restore approval data.
 
-## Installation
+## Ideal For
 
-1. Find and install this plugin from the DooTask App Store
-2. The plugin will be enabled automatically after installation—no extra steps required
-3. Default settings are optimized for most scenarios; you can further customize them in the plugin settings if needed
-4. ⚠️ The plugin is large (about 25MB); installation may take some time. Please check the installation log for progress
+- All Employees: submit leave, overtime, travel, or purchase requests from desktop or mobile and track live status
+- Department & Team Leads: process pending requests quickly from bot alerts using delegation, add-approver, or return options
+- HR & Operations Admins: tailor templates and routing rules to company policies and export Excel reports for payroll and finance
+
+## Quick Start
+
+1. Admins open Approval to enable preset templates or create custom forms and approval steps.
+2. Employees select a request type, complete the form with any required attachments, and submit.
+3. Approvers review requests via pending lists or notification cards, and admins export records anytime.
+
+<!-- github-only-start -->
+---
+
+## About DooTask
+
+This plugin is built for **[DooTask](https://github.com/kuaifan/dootask)**, an open-source project collaboration and team messaging platform. Install it with one click from the DooTask App Store.
+
+- Main Repository: [https://github.com/kuaifan/dootask](https://github.com/kuaifan/dootask)
+- Website: [https://www.dootask.com](https://www.dootask.com)
+<!-- github-only-end -->

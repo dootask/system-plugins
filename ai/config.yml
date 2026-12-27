@@ -2,8 +2,8 @@ name:
   en: AI Center
   zh: AI 中心
 description:
-  en: Support multiple AI models, support custom models.
-  zh: 支持多种 AI 模型的强大工具，支持自定义模型。
+  en: Unified AI assistant with mainstream and local models for chat, task creation, drafting, and search.
+  zh: 企业 AI 助手，集成主流与本地大模型，支持对话、建任务与智能创作。
 author: DooTask
 website: https://www.dootask.com/
 github: https://github.com/dootask/system-plugins/tree/main/ai
