@@ -6,6 +6,8 @@ author: DooTask
 website: https://www.dootask.com/
 tags:
   - 签到打卡
+categories:
+  - hr
 fields:                        
   - name: SERVER_PORT
     label:
