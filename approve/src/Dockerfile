@@ -27,12 +27,10 @@ COPY internal ./internal
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
     go build -trimpath -ldflags="-s -w" -o /out/approve-server ./cmd/server
 
-# ---- runtime (Alpine single-process non-root) ----
+# ---- runtime (Alpine single-process; keeps root user for seamless in-place upgrade of 0.3.x root-owned /app/data volumes) ----
 FROM alpine:3.20 AS runner
 RUN apk add --no-cache ca-certificates tzdata \
-    && adduser -D -H -u 10001 app \
-    && mkdir -p /app/data \
-    && chown -R app:app /app
+    && mkdir -p /app/data
 
 WORKDIR /app
 ENV PORT=3000 \
@@ -43,7 +41,6 @@ COPY --from=server /out/approve-server ./approve-server
 COPY --from=web /app/dist ./dist
 
 EXPOSE 3000
-USER app
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
     CMD ["/app/approve-server", "-healthcheck"]
 ENTRYPOINT ["/app/approve-server"]
