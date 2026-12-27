@@ -1,6 +1,6 @@
 # 会议室（meeting-room）— DooTask 官方插件
 
-极简高效的会议室预订与会议纪要沉淀官方系统插件，支持桌面端横向时间轴、移动端房间卡片与迷你时间条、防并发冲突预订、周期重复预订、提前结束、可选防占坑自动释放、免登录门口平板屏，以及网页录音边录边存（含跨页常驻悬浮条）、本地音频上传回放、后台切片异步语音转写、手写会议记录、一键唤起主程序 AI 助手生成结构化纪要并闭环回写、行动项一键转任务与机器人分享纪要。appid `meeting-room`，TanStack Start（Vite + Nitro SSR）+ React 19 + Tailwind v4 + shadcn/ui（`radix-ui`）+ SQLite（`better-sqlite3` WAL）+ 精简 `ffmpeg` 单镜像全栈，遵循 DooTask 应用协议 v2（要求主程序 `>= 1.12.0`，`@dootask/tools` 3.x）。产品与技术契约见 `DESIGN_PLAN.md`。
+极简高效的会议室预订与会议纪要沉淀官方系统插件，支持桌面端横向时间轴、移动端房间卡片与迷你时间条、防并发冲突预订、周期重复预订、提前结束、可选防占坑自动释放、免登录门口平板屏，以及网页录音边录边存（含跨页常驻悬浮条）、本地音频上传回放、后台切片异步语音转写、手写会议记录、一键唤起主程序 AI 助手生成结构化纪要并闭环回写、行动项一键转任务与机器人分享纪要。appid `meeting-room`，MoonBit 1.0 Native 单二进制后端（SQLite WAL）+ React 19 + Vite SPA + Tailwind v4 + shadcn/ui（`radix-ui`）+ 精简纯音频 `ffmpeg`/`ffprobe` 单镜像全栈，遵循 DooTask 应用协议 v2（要求主程序 `>= 1.12.0`，`@dootask/tools` 3.x）。产品与技术契约见 `DESIGN_PLAN.md`。
 
 ## 本地参考：先读本地，别联网
 
@@ -57,14 +57,15 @@
 ## 命令
 
 ```bash
-# 本地开发与校验（在 src/ 目录运行；脱离宿主自动降级本地演示管理员）
-cd src && pnpm install && pnpm dev
-cd src && npx tsc --noEmit          # Vite/Nitro 构建不做类型检查，改完务必自跑
-cd src && pnpm build
-cd src && pnpm test
+# 后端单测与构建（在 src/backend 目录运行）
+cd src/backend && moon test --target native
+cd src/backend && moon build --target native --release cmd/server
+
+# 前端类型检查与构建（在 src/frontend 目录运行）
+cd src/frontend && pnpm install && npx tsc --noEmit && pnpm build
 
 # 构建镜像（tag 必须与目标版本目录一致）
-docker build -t dootask/meeting-room:0.1.0 -f src/Dockerfile src
+docker build -t dootask/meeting-room:0.2.0 -f src/Dockerfile src
 
 # 本机联调验证（doo CLI 需预先安装 @dootask/cli 并 doo auth login）
 doo app call meeting-room whoami
@@ -78,8 +79,8 @@ doo app call meeting-room transcribe-recording --id 42 --data '{"language":"zh",
 
 ## 目录
 
-- `src/`：TanStack Start 全栈源码与 `Dockerfile`（CI 按 `.build.yml` 构建，不直接打入 AppStore 插件包）
-- `0.1.0/`：当前首版目录（`config.yml`、`docker-compose.yml`、`nginx.conf`、`openapi.yaml`、`CHANGELOG*.md`）；安装字段 `fields` 与后台凭证环境变量见 `0.1.0/{config.yml,docker-compose.yml}`
+- `src/`：MoonBit 1.0 Native 后端（`src/backend/`、`src/packages/`）+ 纯 Vite SPA 前端（`src/frontend/`）与多阶段 `Dockerfile`（CI 按 `.build.yml` 构建，不直接打入 AppStore 插件包）
+- `0.1.0/`、`0.1.1/`、`0.2.0/`：版本目录（`config.yml`、`docker-compose.yml`、`nginx.conf`、`openapi.yaml`、`CHANGELOG*.md`）；安装字段 `fields` 与后台凭证环境变量见 `<版本>/{config.yml,docker-compose.yml}`
 - `ai-kb/`：产品内 AI 助手 RAG 知识库（`zh/{concept,menu-map,howto,faq}/meeting-room/*.md`）
 - `config.yml` / `logo.svg` / `README*.md`：AppStore 应用元数据与展示文案
 - `DESIGN_PLAN.md`：产品与技术设计共享契约

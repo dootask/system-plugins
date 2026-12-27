@@ -1,11 +1,9 @@
-node_modules
-.output
-.nitro
-.tanstack
+**/node_modules
+**/dist
+**/_build
+**/.mooncakes
 data
-dist
-dist-ssr
-*.local
-.env
 .git
 .DS_Store
+*.log
+.env

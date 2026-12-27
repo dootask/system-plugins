@@ -1,0 +1,495 @@
+// Generated file, DON'T EDIT IT
+package "dootask/meeting_room_server"
+
+import {
+  "dootask/plugin_kit",
+  "moonbit-community/sqlite3",
+  "moonbitlang/async/http",
+  "moonbitlang/async/io",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub const APP_VERSION : String = "0.2.0"
+
+pub const DEFAULT_BOT_NAME : String = "会议室"
+
+pub const DEFAULT_MAX_AUDIO_BYTES : Int64 = 20_971_520
+
+pub const DEFAULT_TZ_OFFSET_MINUTES : Int32 = -480
+
+pub const MAX_AUDIO_UPLOAD_BYTES : Int32 = 209_715_200
+
+pub const TRANSCRIBE_SPLIT_BYTES : Int64 = 18_874_368
+
+pub const TRANSCRIBE_SPLIT_DURATION_SEC : Int32 = 480
+
+pub fn app_err(Int32, String, code? : String, details? : @json.Json, conflict? : ConflictInfo, extra? : Map[String, @json.Json]) -> AppErr
+
+pub fn artifact_recording_dir(String, Int32, Int32) -> String
+
+pub fn booking_recordings_dir(String, Int32) -> String
+
+pub fn build_detail_card(Int32, label? : String) -> String
+
+pub fn build_recording_audio_url(Int32, Int32) -> String
+
+pub fn build_whisper_prompt(BookingRow) -> String
+
+pub fn chunk_filename(Int32) -> String
+
+pub fn clip_chars(String, Int32) -> String
+
+pub fn compute_transcription_status(Array[ArtifactRow]) -> String
+
+pub fn copy_json_map(Map[String, @json.Json]) -> Map[String, @json.Json]
+
+pub fn day_range_ms(String, tz_offset? : Int32?, default_tz? : String) -> (Int64, Int64)?
+
+pub fn default_offset_for_tz(String) -> Int32
+
+pub async fn delete_booking_recording_files(String, Int32) -> Unit
+
+pub async fn delete_recording_files(String, Int32, Int32) -> Unit
+
+pub async fn ensure_artifact_recording_dir(String, Int32, Int32) -> String raise AppErr
+
+pub fn err_to_app_err(Error) -> AppErr
+
+pub fn ext_from_filename(String) -> String
+
+pub fn fallback_hex_token(Int32) -> String
+
+pub fn format_local_date(Int64, tz_offset? : Int32?, default_tz? : String) -> String
+
+pub fn format_local_datetime(Int64, tz_offset? : Int32?, default_tz? : String) -> String
+
+pub fn format_local_time(Int64, tz_offset? : Int32?, default_tz? : String) -> String
+
+pub fn format_uuid_from_hex32(String) -> String
+
+pub fn generate_stable_action_item_id(Int32, String, owner_name? : String, due_date? : String, used_ids? : Array[String]) -> String
+
+pub fn get_local_date_parts(Int64, tz_offset? : Int32?, default_tz? : String) -> LocalDateParts
+
+pub fn group_booking_artifacts(Array[ArtifactRow]) -> GroupedArtifacts
+
+pub fn is_within_open_hours(Int64, Int64, String, String, tz_offset? : Int32?, default_tz? : String) -> Bool
+
+pub fn json_bool(Map[String, @json.Json], String, Bool) -> Bool
+
+pub fn json_int(Map[String, @json.Json], String, Int32) -> Int32
+
+pub fn json_int_array(Map[String, @json.Json], String) -> Array[Int32]?
+
+pub fn json_opt_bool(Map[String, @json.Json], String) -> Bool?
+
+pub fn json_opt_int(Map[String, @json.Json], String) -> Int32?
+
+pub fn json_opt_int64(Map[String, @json.Json], String) -> Int64?
+
+pub fn json_opt_str(Map[String, @json.Json], String) -> String?
+
+pub fn json_str(Map[String, @json.Json], String, String) -> String
+
+pub fn json_str_array_val(@json.Json?) -> Array[String]
+
+pub fn json_str_map(Map[String, @json.Json], String) -> Map[String, String]?
+
+pub async fn list_chunk_files(String, Int32, Int32) -> Array[String]
+
+pub async fn merge_recording_chunks(FfmpegProbeState, String, Int32, Int32, Array[String]) -> MergeResult
+
+pub fn mime_type_for_extension(String, fallback? : String) -> String
+
+pub fn normalize_avatar(String, dootask_server? : String) -> String
+
+pub fn parse_hhmm(String) -> Int32?
+
+pub fn parse_positive_id(String) -> Int32?
+
+pub fn parse_timestamp_json(@json.Json?) -> Int64?
+
+pub fn parse_timestamp_str(String) -> Int64?
+
+pub async fn probe_audio_duration_sec(FfmpegProbeState, String) -> Int32
+
+pub fn recordings_root_dir(String) -> String
+
+pub fn resolve_audio_extension(String, String) -> String?
+
+pub fn resolve_offset_minutes(Int32?, default_tz? : String) -> Int32
+
+pub async fn resolve_playable_audio_file(String, Int32, Int32, Map[String, @json.Json], String) -> PlayableAudioFile?
+
+pub async fn save_chunk_file(String, Int32, Int32, Int32, Bytes) -> (String, String, Int64) raise AppErr
+
+pub async fn save_uploaded_audio_file(String, Int32, Int32, String, Bytes) -> (String, String, Int64) raise AppErr
+
+pub async fn send_audio_stream_response(@http.ServerConnection, String, String, String?, is_head? : Bool) -> Unit
+
+pub async fn serve_meeting_room_static(String, String, Bool, Map[@http.CaseInsensitiveString, String], @http.ServerConnection) -> Unit
+
+pub async fn split_audio_for_transcription(String, String, segment_duration_sec? : Int32) -> Array[SplitAudioSegment] raise AppErr
+
+pub fn strip_filename_ext(String) -> String
+
+pub async fn sum_files_size(String, Array[String]) -> Int64
+
+pub fn today_range_ms(Int64, tz_offset? : Int32?, default_tz? : String) -> (Int64, Int64)
+
+// Errors
+pub(all) suberror AppErr {
+  AppErr(status~ : Int32, message~ : String, code~ : String, details~ : @json.Json?, conflict~ : ConflictInfo?, extra~ : Map[String, @json.Json]?)
+}
+pub fn AppErr::http_status(Self) -> Int32
+pub fn AppErr::to_json(Self) -> @json.Json
+
+// Types and methods
+pub(all) struct ActionItem {
+  id : String
+  title : String
+  owner_name : String?
+  owner_id : Int32?
+  due_date : String?
+  task_created : Bool
+  task_id : Int32?
+}
+pub fn ActionItem::to_json(Self) -> @json.Json
+
+pub(all) struct AiCapabilities {
+  ai_installed : Bool
+  voice_configured : Bool
+  max_audio_bytes : Int64
+  host_upgrade_required : Bool
+}
+pub fn AiCapabilities::fallback() -> Self
+pub fn AiCapabilities::to_json(Self) -> @json.Json
+
+pub(all) struct AppConfig {
+  data_dir : String
+  db_path : String
+  static_dir : String
+  dootask_server : String
+  app_id : String
+  app_secret : String
+  admin_user_ids : Array[Int32]
+  skip_seed : Bool
+  version : String
+  dev_bypass_auth : Bool
+  tz : String
+}
+
+pub struct AppState {
+  config : AppConfig
+  store : Store
+  auth : @plugin_kit.AuthStore
+  service_tokens : @plugin_kit.ServiceTokenManager
+  ffmpeg : FfmpegProbeState
+  transcriber : TranscriberState
+  user_cache : Map[Int32, UserLite]
+  mut auth_hook : ((String) -> AuthUser?)?
+  mut notify_hook : ((Int32, String) -> Bool)?
+  mut capabilities_hook : ((String?) -> AiCapabilities)?
+  mut transcriber_hook : ((TranscribeAudioRequest) -> String raise AppErr)?
+}
+pub fn AppState::close(Self) -> Unit
+pub async fn AppState::drain_transcription_queue(Self) -> Unit
+pub async fn AppState::ensure_bot(Self, String?) -> BotConfig?
+pub async fn AppState::get_ai_capabilities(Self, operator_token? : String?) -> AiCapabilities
+pub async fn AppState::handle_request(Self, @http.Request, &@io.Reader, @http.ServerConnection) -> Unit
+pub async fn AppState::init(AppConfig) -> Self raise AppErr
+pub async fn AppState::notify_booking_auto_released(Self, BookingRow, Int32) -> Int32
+pub async fn AppState::notify_booking_cancelled(Self, BookingRow, Int32, RoomRow?, AuthUser, String?) -> Int32
+pub async fn AppState::notify_booking_created(Self, Array[BookingRow], RoomRow, AuthUser, String?) -> Int32
+pub async fn AppState::notify_booking_reminder(Self, BookingRow) -> Int32
+pub async fn AppState::notify_booking_updated(Self, BookingRow, RoomRow, AuthUser, Array[Int32], String?) -> Int32
+pub async fn AppState::notify_meeting_summary_shared(Self, BookingRow, String, Array[String], Array[String], Array[ActionItem], Array[Int32], String?) -> Int32
+pub async fn AppState::notify_transcription_ready(Self, BookingRow, Int32, String, String, String?) -> Int32
+pub async fn AppState::notify_user(Self, Int32, String, operator_token? : String?) -> Bool
+pub fn AppState::recover_stuck_transcriptions(Self, Int64, stuck_threshold_ms? : Int64) -> (Array[Int32], Array[Int32])
+pub async fn AppState::resolve_users(Self, Array[Int32], String?) -> Map[Int32, UserLite]
+pub async fn AppState::run_booking_scheduler(Self, now_ms? : Int64) -> SchedulerResult
+pub async fn AppState::serve(Self, @http.Server) -> Unit
+pub fn AppState::set_auth_hook(Self, ((String) -> AuthUser?)?) -> Unit
+pub fn AppState::set_capabilities_hook(Self, ((String?) -> AiCapabilities)?) -> Unit
+pub fn AppState::set_ffmpeg_available_override(Self, Bool?) -> Unit
+pub fn AppState::set_notify_hook(Self, ((Int32, String) -> Bool)?) -> Unit
+pub fn AppState::set_transcriber_hook(Self, ((TranscribeAudioRequest) -> String raise AppErr)?) -> Unit
+pub async fn AppState::transcribe_audio(Self, TranscribeAudioRequest) -> String raise AppErr
+pub async fn AppState::wait_for_transcription(Self, Array[Int32], Int32) -> Bool
+
+pub(all) struct ArtifactRow {
+  id : Int32
+  booking_id : Int32
+  kind : String
+  content : String
+  audio_url : String
+  action_items : Array[ActionItem]
+  status : String
+  error_msg : String
+  duration_sec : Int32
+  mime_type : String
+  file_size : Int64
+  meta : Map[String, @json.Json]
+  created_by : Int32
+  created_at : Int64
+  updated_at : Int64
+}
+pub fn ArtifactRow::decisions(Self) -> Array[String]
+pub fn ArtifactRow::open_questions(Self) -> Array[String]
+pub fn ArtifactRow::to_json(Self) -> @json.Json
+
+pub(all) struct AuthUser {
+  userid : Int32
+  nickname : String
+  email : String
+  avatar : String
+  is_admin : Bool
+  token : String
+}
+pub fn AuthUser::to_me_json(Self) -> @json.Json
+
+pub(all) struct BookingRow {
+  id : Int32
+  room_id : Int32
+  series_id : String?
+  title : String
+  start_ms : Int64
+  end_ms : Int64
+  organizer_id : Int32
+  organizer_name : String
+  attendee_ids : Array[Int32]
+  attendee_names : Map[String, String]
+  agenda : String
+  is_private : Bool
+  remind_minutes : Int32
+  reminded_at : Int64?
+  with_video : Bool
+  meeting_url : String
+  status : String
+  checked_in_at : Int64?
+  checked_in_by : Int32?
+  source : String
+  created_at : Int64
+  updated_at : Int64
+  room_name : String?
+  room_floor : String?
+}
+pub fn BookingRow::can_view_private(Self, AuthUser?) -> Bool
+pub fn BookingRow::is_participant(Self, AuthUser) -> Bool
+pub fn BookingRow::to_display_json(Self) -> @json.Json
+pub fn BookingRow::to_json(Self, AuthUser?) -> @json.Json
+
+pub(all) struct BotConfig {
+  userid : Int32?
+  token : String
+  name : String
+}
+
+pub(all) struct CancelBookingResult {
+  item : BookingRow
+  cancelled_ids : Array[Int32]
+  room : RoomRow?
+}
+
+pub(all) struct ConflictInfo {
+  id : Int32
+  title : String
+  start_ms : Int64
+  end_ms : Int64
+  organizer_name : String
+  is_private : Bool
+}
+pub fn ConflictInfo::to_json(Self) -> @json.Json
+
+pub(all) struct CreateBookingsResult {
+  item : BookingRow
+  items : Array[BookingRow]
+  skipped_dates : Array[String]
+  room : RoomRow
+}
+
+pub(all) struct DisplayState {
+  room : RoomRow
+  now_ms : Int64
+  current_booking : BookingRow?
+  next_booking : BookingRow?
+  today_bookings : Array[BookingRow]
+  auto_release_enabled : Bool
+  auto_release_minutes : Int32
+}
+pub fn DisplayState::to_json(Self) -> @json.Json
+
+pub(all) struct FfmpegProbeState {
+  mut cached : Bool?
+  mut override_val : Bool?
+}
+pub async fn FfmpegProbeState::is_available(Self) -> Bool
+pub fn FfmpegProbeState::new() -> Self
+
+pub(all) struct GlobalSettings {
+  auto_release_enabled : Bool
+  auto_release_minutes : Int32
+  max_duration_minutes : Int32
+  max_advance_days : Int32
+}
+pub fn GlobalSettings::default() -> Self
+pub fn GlobalSettings::to_json(Self) -> @json.Json
+
+pub(all) struct GroupedArtifacts {
+  recordings : Array[ArtifactRow]
+  transcripts : Array[ArtifactRow]
+  notes : ArtifactRow?
+  summary : ArtifactRow?
+  transcript_text : String
+  transcription_status : String
+}
+
+pub(all) struct LocalDateParts {
+  year : Int32
+  month : Int32
+  day : Int32
+  hour : Int32
+  minute : Int32
+  day_of_week : Int32
+}
+
+pub(all) struct MergeResult {
+  merged : Bool
+  filename : String?
+  file_size : Int64
+}
+
+pub(all) struct PlayableAudioFile {
+  file_path : String
+  filename : String
+  size : Int64
+  mime_type : String
+}
+
+pub(all) struct RoomRow {
+  id : Int32
+  name : String
+  floor : String
+  capacity : Int32
+  tags : Array[String]
+  description : String
+  image_url : String
+  open_start : String
+  open_end : String
+  enabled : Bool
+  sort_order : Int32
+  display_token : String
+  created_by : Int32
+  created_at : Int64
+  updated_at : Int64
+}
+pub fn RoomRow::to_json(Self, include_display_token? : Bool) -> @json.Json
+
+pub(all) struct SchedulerResult {
+  reminded : Int32
+  auto_released : Int32
+  reminded_ids : Array[Int32]
+  auto_released_ids : Array[Int32]
+  recovered_transcriptions : Int32
+  queued_transcription_ids : Array[Int32]
+}
+pub fn SchedulerResult::to_json(Self) -> @json.Json
+
+pub(all) struct SplitAudioSegment {
+  file_path : String
+  filename : String
+  mime_type : String
+}
+
+pub struct Store {
+  conn : @sqlite3.Connection
+  default_tz : String
+}
+pub fn Store::cancel_booking(Self, Int32, String, AuthUser, now_ms? : Int64) -> CancelBookingResult raise AppErr
+pub fn Store::checkin_booking(Self, Int32, Int32, actor? : AuthUser?, bypass_auth? : Bool, now_ms? : Int64) -> BookingRow raise AppErr
+pub fn Store::checkin_from_display(Self, String, now_ms? : Int64) -> BookingRow raise AppErr
+pub fn Store::close(Self) -> Unit
+pub fn Store::create_artifact(Self, Int32, String, content? : String, audio_url? : String, action_items? : Array[ActionItem], status? : String, error_msg? : String, duration_sec? : Int32, mime_type? : String, file_size? : Int64, meta? : Map[String, @json.Json], created_by? : Int32, now_ms? : Int64) -> ArtifactRow raise AppErr
+pub fn Store::create_bookings(Self, Int32, String, Int64, Int64, AuthUser, attendee_ids? : Array[Int32], attendee_names? : Map[String, String], agenda? : String, is_private? : Bool, remind_minutes? : Int32, with_video? : Bool, meeting_url? : String, repeat? : String, repeat_count? : Int32, skip_conflicts? : Bool, source? : String, tz_offset? : Int32?, series_uuid? : String, now_ms? : Int64) -> CreateBookingsResult raise AppErr
+pub fn Store::create_room(Self, Map[String, @json.Json], Int32, display_token? : String, now_ms? : Int64) -> RoomRow raise AppErr
+pub fn Store::delete_artifact_cascade(Self, Int32, Int32) -> (Bool, Array[Int32]) raise AppErr
+pub fn Store::delete_room(Self, Int32, now_ms? : Int64) -> Array[Int32] raise AppErr
+pub fn Store::end_booking_early(Self, Int32, actor? : AuthUser?, bypass_auth? : Bool, now_ms? : Int64) -> BookingRow raise AppErr
+pub fn Store::end_early_from_display(Self, String, now_ms? : Int64) -> BookingRow raise AppErr
+pub fn Store::ensure_builtin_seeded(Self, seed_tokens? : Array[String]) -> Bool raise AppErr
+pub fn Store::find_available_rooms(Self, Int64, Int64, min_capacity? : Int32?, tag? : String?, floor? : String?) -> Array[RoomRow] raise AppErr
+pub fn Store::find_due_auto_releases(Self, Int64, Int64) -> Array[BookingRow] raise AppErr
+pub fn Store::find_due_reminders(Self, Int64) -> Array[BookingRow] raise AppErr
+pub fn Store::find_pending_or_stuck_recordings(Self, Int64, stuck_threshold_ms? : Int64) -> Array[ArtifactRow] raise AppErr
+pub fn Store::get_artifact_by_id(Self, Int32) -> ArtifactRow? raise AppErr
+pub fn Store::get_booking_by_id(Self, Int32) -> BookingRow? raise AppErr
+pub fn Store::get_bot_config(Self) -> BotConfig raise AppErr
+pub fn Store::get_display_state(Self, String, tz_offset? : Int32?, now_ms? : Int64) -> DisplayState raise AppErr
+pub fn Store::get_global_settings(Self) -> GlobalSettings raise AppErr
+pub fn Store::get_room_by_display_token(Self, String) -> RoomRow? raise AppErr
+pub fn Store::get_room_by_id(Self, Int32) -> RoomRow? raise AppErr
+pub fn Store::get_setting(Self, String) -> String? raise AppErr
+pub fn Store::list_artifacts_by_booking(Self, Int32) -> Array[ArtifactRow] raise AppErr
+pub fn Store::list_bookings(Self, AuthUser, date? : String?, tz_offset? : Int32?, from_ms? : Int64?, to_ms? : Int64?, room_id? : Int32?, mine? : Bool, include_cancelled? : Bool) -> Array[BookingRow] raise AppErr
+pub fn Store::list_rooms(Self, include_disabled? : Bool) -> Array[RoomRow] raise AppErr
+pub fn Store::mark_booking_auto_released(Self, Int32, Int64) -> Bool raise AppErr
+pub fn Store::mark_booking_reminded(Self, Int32, Int64) -> Bool raise AppErr
+pub fn Store::migrate(Self) -> Unit raise AppErr
+pub fn Store::open(String, skip_seed? : Bool, default_tz? : String, seed_tokens? : Array[String]) -> Self raise AppErr
+pub fn Store::quick_book_from_display(Self, String, Int32, title_raw? : String, now_ms? : Int64) -> BookingRow raise AppErr
+pub fn Store::set_bot_config(Self, BotConfig) -> Unit raise AppErr
+pub fn Store::set_setting(Self, String, String) -> Unit raise AppErr
+pub fn Store::update_artifact(Self, Int32, content? : String?, audio_url? : String?, action_items? : Array[ActionItem]?, status? : String?, error_msg? : String?, duration_sec? : Int32?, mime_type? : String?, file_size? : Int64?, meta? : Map[String, @json.Json]?, updated_at? : Int64) -> ArtifactRow? raise AppErr
+pub fn Store::update_booking(Self, Int32, AuthUser, room_id? : Int32?, title? : String?, start_ms? : Int64?, end_ms? : Int64?, attendee_ids? : Array[Int32]?, attendee_names? : Map[String, String]?, agenda? : String?, is_private? : Bool?, remind_minutes? : Int32?, with_video? : Bool?, meeting_url? : String?, tz_offset? : Int32?, now_ms? : Int64) -> UpdateBookingResult raise AppErr
+pub fn Store::update_global_settings(Self, Map[String, @json.Json]) -> GlobalSettings raise AppErr
+pub fn Store::update_room(Self, Int32, Map[String, @json.Json], new_display_token? : String, now_ms? : Int64) -> RoomRow raise AppErr
+pub fn Store::update_summary_action_item(Self, Int32, String, Bool, task_id? : Int32?, now_ms? : Int64) -> ArtifactRow raise AppErr
+pub fn Store::upsert_booking_notes(Self, Int32, String, Int32, now_ms? : Int64) -> ArtifactRow raise AppErr
+pub fn Store::upsert_booking_summary(Self, Int32, Map[String, @json.Json], Int32, now_ms? : Int64) -> ArtifactRow raise AppErr
+pub fn Store::upsert_transcript_for_recording(Self, Int32, Int32, String, title? : String, language? : String, created_by? : Int32, now_ms? : Int64) -> ArtifactRow raise AppErr
+
+pub(all) struct TranscribeAudioRequest {
+  file_path : String
+  filename : String
+  mime_type : String
+  language : String
+  prompt : String
+  operator_token : String?
+}
+
+pub(all) struct TranscribeJob {
+  artifact_id : Int32
+  language : String
+  operator_token : String?
+}
+
+pub struct TranscriberState {
+  queue : Array[TranscribeJob]
+  queued_ids : Array[Int32]
+  mut active_artifact_id : Int32?
+  mut split_bytes_threshold : Int64
+  mut split_duration_sec : Int32
+}
+pub fn TranscriberState::enqueue(Self, Int32, language? : String, operator_token? : String?) -> Bool
+pub fn TranscriberState::is_in_flight(Self, Int32) -> Bool
+pub fn TranscriberState::new() -> Self
+pub fn TranscriberState::set_split_thresholds(Self, bytes? : Int64, duration_sec? : Int32) -> Unit
+
+pub(all) struct UpdateBookingResult {
+  item : BookingRow
+  room : RoomRow
+  previous_attendee_ids : Array[Int32]
+}
+
+pub(all) struct UserLite {
+  userid : Int32
+  nickname : String
+  email : String
+  avatar : String
+}
+
+// Type aliases
+
+// Traits
