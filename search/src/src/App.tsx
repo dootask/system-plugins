@@ -1,4 +1,3 @@
-import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
@@ -13,7 +12,7 @@ import {
   type Locale,
   type MsgKey,
 } from '#/lib/i18n'
-import type { CoverageRow, DashboardStatus } from '#/lib/status'
+import type { CoverageRow, DashboardStatus } from '#/lib/types'
 import { Btn, Card, CardHeader, Chip, Dot, Progress } from '#/components/ui'
 import { fieldBaseClass, fieldSizeClass } from '#/components/ui/controls'
 import { cn } from '#/lib/utils'
@@ -24,13 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select'
-
-export const Route = createFileRoute('/')({
-  validateSearch: (s: Record<string, unknown>) => ({
-    lang: typeof s.lang === 'string' ? s.lang : undefined,
-  }),
-  component: Dashboard,
-})
 
 interface FailureItem {
   id: number
@@ -76,8 +68,8 @@ const TASK_LABEL_KEYS: Record<string, MsgKey> = {
   retry: 'taskRetry',
 }
 
-function Dashboard() {
-  const { lang } = Route.useSearch()
+export default function Dashboard() {
+  const lang = new URLSearchParams(window.location.search).get('lang')
   const locale: Locale = resolveLocale(lang)
   const t = makeT(locale)
   useDooTask()

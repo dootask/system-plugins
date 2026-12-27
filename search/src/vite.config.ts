@@ -1,52 +1,64 @@
-import { fileURLToPath } from 'node:url'
-import { defineConfig } from 'vite'
-
-import { tanstackStart } from '@tanstack/react-start/plugin/vite'
-
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { extname, join, resolve } from 'node:path'
+import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib'
+import { defineConfig, type Plugin } from 'vite'
 import viteReact from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
-import { nitro } from 'nitro/vite'
 
-// 插件挂载在主程序的 /apps/search 前缀下，资源 URL 与路由都要带这个 base。
-// 与 nginx.conf 的 location /apps/search/、menu_items.url 的 apps/search/ 必须完全一致。
-const config = defineConfig({
+const COMPRESSIBLE_EXTS = new Set(['.html', '.js', '.mjs', '.css', '.svg', '.json', '.txt'])
+
+/**
+ * 构建后预生成 .br 与 .gz 文件，由 Go 静态服务按 Accept-Encoding 直接返回。
+ */
+function precompressPlugin(): Plugin {
+  let outDir = 'dist'
+  return {
+    name: 'precompress-br-gz',
+    apply: 'build',
+    configResolved(cfg) {
+      outDir = resolve(cfg.root, cfg.build.outDir)
+    },
+    closeBundle() {
+      const walk = (dir: string) => {
+        for (const entry of readdirSync(dir)) {
+          const full = join(dir, entry)
+          const st = statSync(full)
+          if (st.isDirectory()) {
+            walk(full)
+            continue
+          }
+          if (!COMPRESSIBLE_EXTS.has(extname(entry).toLowerCase())) continue
+          const raw = readFileSync(full)
+          if (raw.length === 0) continue
+
+          const br = brotliCompressSync(raw, {
+            params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 11 },
+          })
+          if (br.length < raw.length) {
+            writeFileSync(`${full}.br`, br)
+          }
+
+          const gz = gzipSync(raw, { level: 9 })
+          if (gz.length < raw.length) {
+            writeFileSync(`${full}.gz`, gz)
+          }
+        }
+      }
+      walk(outDir)
+    },
+  }
+}
+
+// 插件挂载在主程序的 /apps/search 前缀下，资源 URL 必须带此 base，
+// 与 nginx.conf 的 location /apps/search/、menu_items.url 的 apps/search/ 保持一致。
+export default defineConfig({
   base: '/apps/search/',
   resolve: { tsconfigPaths: true },
-  // 每次构建生成唯一 ID，供 __root 给无 hash 的 styles.css 拼 ?v= 缓存破坏参数
-  //（CSS 用稳定文件名规避 SSR/client hash 不一致，代价是浏览器启发式缓存会跨版本粘住）
-  define: { __BUILD_ID__: JSON.stringify(Date.now().toString(36)) },
-  build: {
-    rollupOptions: {
-      output: {
-        // CSS 用稳定文件名：SSR 环境与客户端环境对同一 styles.css 生成的
-        // 内容 hash 不一致（tailwind 按环境扫描的类集合不同），带 hash 时
-        // SSR 渲染的 <link> 会 404。去掉 hash 两端即对齐；缓存靠镜像版本更新。
-        assetFileNames: (info) =>
-          info.names?.[0]?.endsWith('.css')
-            ? 'assets/[name][extname]'
-            : 'assets/[name]-[hash][extname]',
-      },
+  server: {
+    port: 5173,
+    proxy: {
+      '/apps/search/api': 'http://127.0.0.1:3000',
     },
   },
-  plugins: [
-    nitro({
-      // 角标巡检：每 5 分钟检查失败堆积/锁卡死/服务异常，异常时给管理员菜单推红点。
-      // node-server 预设启动时会拉起 croner 调度器执行 scheduledTasks。
-      experimental: { tasks: true },
-      tasks: {
-        'search:badge-check': {
-          handler: fileURLToPath(
-            new URL('./src/tasks/badge-check.ts', import.meta.url),
-          ),
-          description: '搜索健康巡检 + 管理员角标推送',
-        },
-      },
-      scheduledTasks: { '*/5 * * * *': ['search:badge-check'] },
-    }),
-    tailwindcss(),
-    tanstackStart(),
-    viteReact(),
-  ],
+  plugins: [tailwindcss(), viteReact(), precompressPlugin()],
 })
-
-export default config

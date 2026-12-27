@@ -1,0 +1,9 @@
+node_modules
+dist
+.output
+.tanstack
+.nitro
+.env
+*.local
+.DS_Store
+search-dashboard

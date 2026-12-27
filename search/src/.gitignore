@@ -1,5 +1,4 @@
 node_modules
-src/routeTree.gen.ts
 .DS_Store
 dist
 *.local
@@ -8,3 +7,4 @@ dist
 .tanstack
 .output
 __unconfig*
+search-dashboard
