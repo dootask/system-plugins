@@ -1,7 +1,7 @@
 name: Minder
 description:
-  en: Built-in online mind mapping tool with rich node styles, AI brainstorming, dark mode, and export.
-  zh: 在线思维导图工具，支持丰富节点样式、AI 辅助发散、深色适配与导出。
+  en: Turn scattered ideas into clear mind maps with dark mode and one-click AI brainstorming on nodes.
+  zh: 把零散想法理成思维导图，自带深色配色，选中节点还能让 AI 帮发散。
 author: DooTask
 website: https://www.dootask.com/
 tags:

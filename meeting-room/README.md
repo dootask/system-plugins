@@ -1,6 +1,6 @@
 # Meeting Rooms
 
-Unify visual room scheduling, ghost-meeting prevention, tablet door displays, and AI-powered meeting minutes so every meeting flows cleanly into action.
+Glance at the timeline to grab an open room without double-booking, auto-release unattended slots, and turn meeting recordings into structured minutes and tasks.
 
 <!-- github-only-start -->
 <picture>
@@ -11,24 +11,18 @@ Unify visual room scheduling, ghost-meeting prevention, tablet door displays, an
 
 ## Key Features
 
-- **Visual Timeline & Conflict Prevention**: View open room slots on a clean desktop timeline or compact mobile cards and book directly with automatic conflict checks.
-- **3-Second Quick Booking**: Enter just title, room/time, and attendees by default, with optional agenda notes, recurring schedules, private meetings, custom reminders, and video links.
-- **Check-in Release & Door Displays**: End meetings early or auto-release unattended bookings, and run standalone login-free tablet displays outside rooms with walk-up booking.
-- **Recording, Audio Upload & Transcription**: Record audio in the browser with auto-save or upload local recordings for playback, background speech-to-text transcription, and written notes.
-- **AI Structured Minutes & Action Items**: Generate structured minutes covering summaries, decisions, open questions, and action items—and turn action items into DooTask tasks in one click.
-- **Bot Cards & AI Assistant Integration**: Receive booking confirmations, reminders, and summary cards automatically, or ask DooTask AI to check rooms, book slots, and share minutes.
+- **Visual Timeline with Conflict Prevention**: See every room's schedule across the day on desktop and click any open slot to book in seconds, or use compact room cards on mobile—double-bookings are blocked automatically.
+- **Fast Default Form, Extras Tucked Away**: Enter just a title, room/time, and attendees to book; open "More options" only when you need recurring schedules, agendas, private meetings, custom reminders, or video links.
+- **Cure Ghost Meetings & Run Tablet Door Signs**: End meetings early in one click or let admins auto-release bookings if nobody checks in. Mount a tablet outside the room and open its login-free door display link for live status and walk-up booking.
+- **In-Browser Recording & Background Transcription**: Record live in the browser with auto-save or upload local meeting audio for playback, background speech-to-text transcription, and side-by-side notes.
+- **AI Minutes & One-Click Action Items**: Synthesize transcripts and notes into structured minutes (summary, decisions, open questions, and action items), turn action items directly into DooTask tasks, and share cards to attendees.
+- **Bot Alerts & Chat-Driven Booking**: Booking confirmations and pre-meeting reminders arrive as clickable cards—or simply ask DooTask AI to check open rooms, book a slot, and share minutes.
 
-## Ideal For
+## Getting Started
 
-- All Employees: find open rooms in seconds and generate polished meeting summaries effortlessly after discussions
-- Meeting Organizers & Project Leads: convert meeting action items into tracked DooTask tasks so decisions never slip
-- Workplace & Office Admins: configure rooms, equipment, and check-in release policies while deploying tablet displays outside every room
-
-## Quick Start
-
-1. Admins open Meeting Rooms management to add rooms, capacities, amenities, and optional check-in rules.
-2. Members click an open slot on the timeline, add a title and attendees, and confirm booking with instant notifications.
-3. Record audio or take notes during the meeting, then generate AI minutes and convert action items into tasks afterward.
+1. Admins open **Meeting Rooms → Management** to add rooms, capacities, amenities, and optional no-show auto-release rules.
+2. Members click an open slot on the timeline to book; for hallway tablets, copy the room's door display link and open it in full screen.
+3. Record audio or jot notes during the meeting, then generate AI minutes afterward and turn action items into tasks for attendees.
 
 <!-- github-only-start -->
 ---

@@ -1,7 +1,7 @@
 name: Face check-in
 description:
-  en: Facial recognition attendance tool connecting check-in terminals for enrollment and synced records.
-  zh: 企业人脸识别考勤工具，对接人脸打卡设备，实现成员录脸与考勤自动同步。
+  en: Link on-site facial recognition terminals with DooTask so face scans sync straight to attendance logs.
+  zh: 打通现场人脸考勤机，员工传一张正面照，日常刷脸记录就能自动同步到考勤。
 author: DooTask
 website: https://www.dootask.com/
 tags:

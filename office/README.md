@@ -1,26 +1,16 @@
 # OnlyOffice
 
-Bring a full-featured online office suite into DooTask for real-time collaborative editing of Word, Excel, and PowerPoint files—no more file copies or version confusion.
+Edit Word, Excel, and PowerPoint files together right inside DooTask—no more emailing "Final_v3_revised.docx" back and forth.
 
-## Key Features
+## Highlights
 
-- **Full Office Document Support**: Create, preview, and edit Word documents, Excel spreadsheets, and PowerPoint presentations with high-fidelity formatting.
-- **Real-Time Multi-User Editing**: Co-edit the same file simultaneously with live cursors, instant updates, inline comments, and tracked changes.
-- **In-Place AI Context Menu**: Highlight any text and launch DooTask AI right from the context menu to rewrite, polish, summarize, or expand content.
-- **Version History & Permissions**: Keep automatic revision history for easy rollback while inheriting DooTask file and project access permissions.
-- **Smooth Handling of Large Files**: Open and convert larger documents reliably so complex spreadsheets and rich decks stay responsive.
+- **Live Multi-User Editing**: Co-edit proposals, contracts, and trackers simultaneously with live cursors, inline comments, and tracked changes.
+- **Right-Click AI Rewriting**: When paired with **AI Center**, highlight any passage and use the right-click menu to polish, shorten, expand, or summarize text in place.
+- **Synced Permissions & Larger Files**: Follows your existing DooTask file permissions, tracks version history automatically, and opens heavier spreadsheets and decks smoothly.
 
-## Ideal For
+## Where to Find It
 
-- Cross-Team Proposals: co-author project plans, contracts, and slide decks simultaneously with inline review comments
-- Shared Trackers & Spreadsheets: maintain live team tables and operational sheets without merging manual copies
-- Project Documentation: create and update office files directly inside tasks and project folders with one source of truth
-
-## Quick Start
-
-1. Install and enable OnlyOffice from the DooTask App Store.
-2. Open Files or task attachments to create a new Word, Excel, or PowerPoint file, or upload an existing one.
-3. Click the document to launch the online editor and invite teammates to collaborate in real time.
+- **No separate sidebar menu**: Create a new Word, Excel, or PowerPoint file in **Files**, or simply click an existing Office document in chats or task attachments to start editing.
 
 <!-- github-only-start -->
 ---

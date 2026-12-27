@@ -1,6 +1,6 @@
 # Approval
 
-Streamline everyday business requests—including leave, overtime, business trips, reimbursements, and seal usage—in one flexible approval workflow center.
+Keep everyday leave, overtime, expense, and seal requests moving smoothly—requests route automatically by form rules, and returned forms can be edited and resubmitted without starting over.
 
 <!-- github-only-start -->
 <picture>
@@ -11,23 +11,17 @@ Streamline everyday business requests—including leave, overtime, business trip
 
 ## Key Features
 
-- **Visual Forms & Conditional Routing**: Design approval templates with rich fields, department lead routing, multi-approver sign-off, CC lists, and value-based conditional branches.
-- **Full Workflow Actions**: Handle real-world exceptions with approve, reject, return for revision and resubmission, withdraw, delegate, add-approver, and admin void actions.
-- **Live Tracking & Instant Alerts**: Track every approval step with a complete history while bot notification cards keep approvers and applicants updated in real time.
-- **Comments & Attachments**: Discuss details directly inside approval records and attach supporting documents so all context stays together.
-- **Insights, Excel Export & Backup**: View approval summary statistics, export records to Excel in one click, and back up or restore approval data.
+- **Rule-Based Automatic Routing**: Build custom forms and approval paths that branch automatically by amount, leave days, or field choices—with department lead matching, multi-approver sign-off, and CC lists.
+- **Edit Returned Forms Without Starting Over**: When an approver sends a request back, the requester simply edits the form and resubmits—the workflow re-evaluates updated conditions automatically instead of forcing a void and refill.
+- **Real-World Approval Actions**: Beyond approve and reject, handle edge cases with add-approver, delegate, requester withdraw, in-record comments and attachments, and admin voiding.
+- **Clickable Bot Notifications**: Submissions, approvals, returns, and CCs arrive instantly as chat cards so approvers act in one click while every step stays transparent.
+- **Stats, Excel Export & Backup**: Review approval summaries anytime, export filtered records to Excel for HR or finance reconciliation, and back up or restore data when needed.
 
-## Ideal For
+## Getting Started
 
-- All Employees: submit leave, overtime, travel, or purchase requests from desktop or mobile and track live status
-- Department & Team Leads: process pending requests quickly from bot alerts using delegation, add-approver, or return options
-- HR & Operations Admins: tailor templates and routing rules to company policies and export Excel reports for payroll and finance
-
-## Quick Start
-
-1. Admins open Approval to enable preset templates or create custom forms and approval steps.
-2. Employees select a request type, complete the form with any required attachments, and submit.
-3. Approvers review requests via pending lists or notification cards, and admins export records anytime.
+1. Admins open **Approval** to activate preset templates or design custom forms with conditional routing branches.
+2. Employees pick a request type, fill in the details with supporting attachments, and submit to notify approvers automatically.
+3. Approvers handle requests directly from bot cards, and HR or finance can export Excel records anytime.
 
 <!-- github-only-start -->
 ---

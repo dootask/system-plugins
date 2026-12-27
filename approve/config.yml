@@ -2,8 +2,8 @@ name:
   en: Approval
   zh: 审批中心
 description:
-  en: Enterprise approval workflows with custom forms, conditional routing, delegation, and Excel export.
-  zh: 企业流程审批中心，支持自定义表单、条件流程、加签转交与报表导出。
+  en: Route leave and expense requests by form rules—edit returned forms without starting over, export to Excel.
+  zh: 请假、报销与用章按条件自动分流，退回重改不用重填，进度卡片实时催办。
 author: DooTask
 website: https://www.dootask.com/
 tags:

@@ -2,8 +2,8 @@ name:
     en: Meeting Rooms
     zh: 会议室
 description:
-    en: Meeting room booking with live timelines, conflict prevention, door displays, and AI minutes.
-    zh: 高效会议室预订工具，支持时间轴防冲突、门口屏、录音转写与 AI 纪要。
+    en: Glance at the timeline to book rooms, auto-release no-shows, and turn recordings into minutes.
+    zh: 看一眼时间轴就能订会议室，到点未签自动释放，会后还能录音转纪要。
 author: DooTask
 website: https://www.dootask.com/
 tags:

@@ -2,8 +2,8 @@ name:
   en: Manticore Search
   zh: Manticore 智能搜索
 description:
-  en: Smart full-text and semantic search across file contents with natural-language queries and status panel.
-  zh: 智能全文与语义搜索工具，支持文件正文检索、自然语言查找及状态看板。
+  en: Search inside Word, Excel, and PDF text—pair with AI Center to find files using plain language.
+  zh: 不只搜文件名，还能查文档正文；搭配 AI 中心，说大白话也能搜到资料。
 author: Manticore Software
 website: https://manticoresearch.com/
 github: https://github.com/manticoresoftware/manticoresearch

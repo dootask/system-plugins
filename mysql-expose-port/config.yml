@@ -1,7 +1,7 @@
 name: MysqlExposePort
 description:
-  en: Admin database utility with customizable MySQL port mapping for on-demand external client access.
-  zh: 数据库运维工具，支持自定义 MySQL 端口映射，便于外部客户端连接。
+  en: Map the internal MySQL database to a chosen host port for admin tools, and switch it off when done.
+  zh: 按需把内部数据库映射到指定端口方便运维连接，用完随时关掉更安心。
 author: DooTask
 website: https://www.dootask.com
 tags:

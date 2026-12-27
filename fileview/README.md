@@ -1,25 +1,17 @@
 # FileView
 
-Enable instant online preview for dozens of file formats inside DooTask—open and read documents with a single click without downloading or installing extra apps.
+Open files sent in chats, task attachments, or team folders right in your browser—no downloading every attachment and no hunting for desktop viewers.
 
-## Key Features
+## What You Can View
 
-- **30+ Common & Professional Formats**: Preview PDF, Word, Excel, PowerPoint, WPS, Visio, CAD drawings, 3D models, e-books, and more directly in the browser.
-- **In-Browser Archive Browsing**: Expand ZIP, RAR, and 7Z archives to inspect folder trees and preview files inside without extracting locally.
-- **Click-to-View Reading Experience**: Open files smoothly from chats, task attachments, or team storage with clean zoom and page navigation controls.
-- **Consistent Desktop & Mobile Access**: Review work documents clearly from laptops or phones while keeping local devices clutter-free and secure.
+- **Everyday Documents**: Read PDFs, Word, Excel, PowerPoint, WPS files, and EPUB/MOBI e-books smoothly with zoom and page controls.
+- **Technical Drawings & Models**: Inspect Visio diagrams, CAD drawings (DWG), and 3D models (OBJ, STL) directly on screen.
+- **Browsable Archives**: Click ZIP, RAR, or 7Z packages to browse the folder tree and open individual files inside without extracting locally.
 
-## Ideal For
+## Where to Find It
 
-- Everyday Collaboration: quickly inspect PDF proposals, contracts, and reports shared in chats or tasks
-- Engineering & Design Reviews: open CAD drawings, Visio diagrams, and zipped bundles without installing specialized viewers
-- Mobile & Remote Teams: read workspace documents on mobile devices during travel without downloading large files
-
-## Quick Start
-
-1. Install and enable FileView from the DooTask App Store.
-2. No extra configuration is needed—simply click any supported file in Files, chats, or task attachments.
-3. Browse pages, zoom in, or open files inside archives right in the online viewer.
+- **No separate sidebar menu**: Once enabled, simply click any supported file in **Files**, chats, or task attachments to preview it immediately.
+- **Read-only by design**: FileView is for quick viewing only; if you also want to edit Word, Excel, or PowerPoint files online, install **OnlyOffice**.
 
 <!-- github-only-start -->
 ---

@@ -1,7 +1,7 @@
 name: FileView
 description:
-  en: Online multi-format file viewer for PDFs, Office files, CAD drawings, and archives without downloading.
-  zh: 多格式文件在线预览，免下载查看 PDF、办公文档、CAD 与压缩包。
+  en: Open PDFs, Office files, CAD drawings, and archives right in your browser without downloading.
+  zh: PDF、文档、CAD 与压缩包点开就能看，不用把文件挨个下载到本地。
 author: Community
 website: https://kkview.cn/
 tags:

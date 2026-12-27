@@ -1,7 +1,7 @@
 name: Drawio
 description:
-  en: Built-in online diagram editor for flowcharts, architecture diagrams, UML, and team collaboration.
-  zh: 内置在线绘图工具，支持流程图、架构图、UML 绘制与团队共享协作。
+  en: Draw flowcharts, architecture diagrams, and wireframes inside DooTask with built-in AI assistance.
+  zh: 在工作区直接画流程图与架构图，不用切外部软件，选中图形就能唤起 AI。
 author: Community
 website: https://www.drawio.com/
 github: https://github.com/jgraph/drawio

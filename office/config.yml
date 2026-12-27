@@ -1,7 +1,7 @@
 name: OnlyOffice
 description:
-  en: Online office suite for real-time collaborative editing of Word, Excel, and PowerPoint with AI help.
-  zh: 全功能在线办公套件，支持文档、表格与演示稿多人实时协作及 AI 辅助。
+  en: Co-edit Word, Excel, and PowerPoint files live with teammates—no file copies, with right-click AI.
+  zh: 文档、表格与演示稿在线多人一起改，不用来回传副本，选中段落就能用 AI。
 author: Community
 website: https://www.onlyoffice.com/
 tags:

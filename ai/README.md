@@ -1,6 +1,6 @@
 # AI Center
 
-Bring multi-model AI collaboration directly into DooTask, letting teams answer questions, draft content, and create tasks from anywhere in the workspace.
+Bring leading AI models right into DooTask—create tasks, look up files, and draft copy right from chat, while unlocking in-place AI assistance across documents, mind maps, and flowcharts.
 
 <!-- github-only-start -->
 <picture>
@@ -11,23 +11,16 @@ Bring multi-model AI collaboration directly into DooTask, letting teams answer q
 
 ## Key Features
 
-- **Ready-to-Use Official Service**: Includes official Doo AI with built-in models and quota right after sign-in—no external keys required.
-- **Mainstream & Local Models**: Connects ChatGPT, Claude, DeepSeek, Gemini, Qwen, Zhipu, and other leading models alongside self-hosted and local models.
-- **Action-Capable Workspace Assistant**: Move beyond chat to query and create tasks, send messages, draft work reports, search workspace files, and navigate pages.
-- **Native Workflow Integration**: Embedded directly in tasks, subtask suggestions, project setup, work reports, and chats, with image understanding support.
-- **Session History & Admin Controls**: Save multiple conversations and switch models anytime, while admins centrally manage model sources and member access.
+- **Official Doo AI Ready Out of the Box**: Sign in and start using built-in models and quota immediately—no signing up for third-party keys.
+- **Cloud & Local Models in One Place**: Connect ChatGPT, Claude, DeepSeek, Gemini, Qwen, Zhipu, and other mainstream providers, or hook up self-hosted and local models for tighter privacy.
+- **An Assistant That Gets Things Done**: Ask it in chat to find or create tasks, send messages, search workspace files, draft reports, read images, or take you straight to the right page.
+- **In-Place Help Across Docs & Diagrams**: Built into tasks, subtask suggestions, and work reports—and powers right-click or quick-bar AI rewriting and brainstorming inside OnlyOffice, Minder, and Drawio.
+- **Multiple Threads & Admin Controls**: Keep separate conversations and switch models anytime while admins manage available model sources and team access centrally.
 
-## Ideal For
+## Getting Started
 
-- All Members: polish writing, summarize notes, analyze images, and search workspace files via the floating assistant
-- Project Leads: generate project outlines, break down subtasks, and compile progress summaries in seconds
-- Workspace Admins: centrally manage cloud and private local AI models to balance productivity and data privacy
-
-## Quick Start
-
-1. Install and enable AI Center from the DooTask App Store.
-2. Admins open AI Center to enable official Doo AI or connect the organization's own model sources.
-3. Members click the floating AI button or in-page AI triggers in tasks and reports to start collaborating.
+1. Admins open **AI Center** to turn on official Doo AI or connect the organization's own cloud or local models.
+2. Members click the floating AI button anywhere in DooTask to chat and run actions, or highlight text and nodes in docs, mind maps, and flowcharts to summon AI on the spot.
 
 <!-- github-only-start -->
 ---

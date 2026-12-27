@@ -1,26 +1,16 @@
 # Minder
 
-Create and organize mind maps right inside DooTask to brainstorm ideas, break down plans, and turn scattered thoughts into clear visual structures.
+Map out brainstorms, product specs, and meeting notes right inside DooTask—much easier for teammates to scan than a wall of text.
 
-## Key Features
+## Highlights
 
-- **Native Workspace Mind Mapping**: Create, open, and edit mind maps directly inside DooTask files and project folders with no extra software.
-- **Rich Node Styles & Layouts**: Customize branches with icons, priority and progress markers, color themes, and flexible layouts for clear hierarchy.
-- **Fast Keyboard-Driven Editing**: Reorganize nodes with drag-and-drop, smooth zoom, keyboard shortcuts, and a Spacebar quick menu.
-- **AI Node Assistance**: Select any node to summon the AI quick bar for expanding ideas, summarizing branches, or polishing phrasing.
-- **Dark Mode & Version History**: Automatically adapts to light and dark themes with eye-friendly palettes, plus easy saving, export, and version history.
+- **Fast, Fluid Editing**: Add and reorder branches with keyboard shortcuts or drag-and-drop, tag nodes with priority and progress icons, switch layouts, or tap Spacebar for the quick radial menu.
+- **AI Brainstorming on Any Node**: Paired with **AI Center**, selecting a node brings up the AI quick bar to expand sub-ideas, summarize branches, or tighten wording.
+- **Dark Mode & Version History**: Adapts automatically to dark mode with comfortable palettes, while keeping revision history and quick export handy.
 
-## Ideal For
+## Where to Find It
 
-- Brainstorming & Planning: capture ideas rapidly, structure product requirements, and break down project deliverables
-- Meeting Notes & Study Maps: organize key takeaways into clean visual outlines that are easy to revisit
-- Team Alignment: share structured mind maps directly in the workspace so everyone grasps priorities at a glance
-
-## Quick Start
-
-1. Install and enable Minder from the DooTask App Store.
-2. Open Files or a project folder and create a new mind map to launch the online editor.
-3. Add branches with shortcuts, style your nodes, and save or share the map with your team.
+- **No separate sidebar menu**: Open **Files** to create a new mind map, or click any mind map file shared in chats or task attachments to edit it right away.
 
 <!-- github-only-start -->
 ---

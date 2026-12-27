@@ -1,26 +1,16 @@
 # Drawio
 
-Create and manage professional flowcharts and diagrams right inside DooTask—no external software needed—making requirements review and process modeling effortless.
+Sketch flowcharts, architecture diagrams, UML, org charts, and wireframes directly inside DooTask—no bouncing between desktop tools and chat threads to share screenshots.
 
-## Key Features
+## Highlights
 
-- **Native Workspace Editor**: Create and edit diagrams directly within DooTask files and projects without switching apps.
-- **Rich Shape Libraries & Templates**: Choose from built-in shapes and templates for flowcharts, architecture diagrams, UML, network maps, org charts, and wireframes.
-- **Smooth Canvas Controls**: Enjoy drag-and-drop connectors, automatic alignment, zoom, and keyboard shortcuts for clean, crisp layouts.
-- **AI Selection Assistance**: Select shapes or connectors to open the AI quick bar and context menu for refining labels and improving structure.
-- **File History & Multi-Format Export**: Save diagrams directly to team storage with version history, team sharing, and image or PDF export.
+- **Ready-Made Shapes & Smooth Canvas**: Packed with shape libraries and templates for business flows, swimlanes, network maps, and mockups, complete with snap alignment and shortcuts.
+- **In-Canvas AI Help**: When paired with **AI Center**, selecting shapes or connectors pops up an AI quick bar and right-click menu to polish labels or refine diagram structure.
+- **History & Easy Export**: Keeps version history automatically inside team storage, supports team viewing and editing, and exports cleanly to images or PDF.
 
-## Ideal For
+## Where to Find It
 
-- Product & Business Teams: map business processes, swimlanes, and wireframes for clear cross-team alignment
-- Engineering & Design Teams: build system topology, data models, and sequence diagrams stored alongside project files
-- Operations & Leadership: create org charts, roadmaps, and presentation visuals quickly inside the workspace
-
-## Quick Start
-
-1. Install and enable Drawio from the DooTask App Store.
-2. Open Files or a project folder and create a new diagram file to launch the canvas.
-3. Drag shapes and connectors to build your diagram, save it, and share with teammates anytime.
+- **No separate sidebar menu**: Head to **Files** and create a new diagram to start drawing, or click any existing diagram file in chats or task attachments to open it directly.
 
 <!-- github-only-start -->
 ---

@@ -1,6 +1,6 @@
 # OKR
 
-Help organizations and teams define clear Objectives and measurable Key Results, connecting top-level strategy alignment with everyday project execution.
+Break quarterly or annual goals into measurable Key Results, align teams clearly from top to bottom, link active projects with dedicated group chats, and wrap up every cycle with real reviews.
 
 <!-- github-only-start -->
 <picture>
@@ -11,23 +11,17 @@ Help organizations and teams define clear Objectives and measurable Key Results,
 
 ## Key Features
 
-- **Structured Goal Breakdown**: Create team and personal OKRs by quarter or year, turning high-level goals into measurable Key Results.
-- **Cross-Level Strategic Alignment**: Link department and individual objectives to company priorities so everyone sees how their work contributes.
-- **Live Progress Visualization**: Update Key Result progress and status notes anytime with clear visual dashboards highlighting goal health.
-- **Project & Group Chat Integration**: Link OKRs directly to DooTask projects, spin up dedicated discussion groups, and push change notifications automatically.
-- **Cycle Reviews & Retrospectives**: Score completed objectives and capture structured end-of-cycle reflections to continuously improve execution.
+- **Measurable Cycle KRs**: Organize company, team, and personal OKRs by quarter or year, turning high-level Objectives into concrete, measurable Key Results.
+- **Clear Up-and-Down Alignment**: Link team and individual objectives to parent goals so everyone sees how their focus supports the bigger picture.
+- **Linked Projects & Discussion Groups**: Tie OKRs directly to DooTask projects and spin up a dedicated OKR group chat in one click—progress updates post to the group automatically.
+- **Live Progress Tracking**: Update KR percentages and short progress notes anytime so managers and teammates spot stalled goals early.
+- **End-of-Cycle Reviews**: Score Objectives and capture takeaways right inside the cycle view to sharpen plans for the next quarter.
 
-## Ideal For
+## Getting Started
 
-- Executives & Department Leads: set strategic priorities and monitor alignment and delivery risks across teams
-- Product & Project Teams: tie shared Key Results to active projects and collaborate transparently in linked discussion groups
-- Individual Contributors: stay focused on measurable outcomes, share regular progress updates, and streamline cycle reviews
-
-## Quick Start
-
-1. After installing OKR, open OKR Management from the app menu and select the active cycle.
-2. Create an Objective with measurable Key Results, then align it with parent goals or link related projects.
-3. Update Key Result progress regularly and complete scoring and retrospectives at the end of the cycle.
+1. Open **OKR Management** from the app menu and choose the active quarter or year.
+2. Create an Objective with measurable Key Results, then align it to a parent goal or link related DooTask projects.
+3. Update KR progress regularly, discuss blockers in the linked group chat, and finish scoring and reviews when the cycle wraps up.
 
 <!-- github-only-start -->
 ---

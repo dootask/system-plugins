@@ -1,24 +1,16 @@
 # MySQL Port Exposure
 
-An administrator utility that maps DooTask's MySQL database port to the host on demand, making it easy to connect external database clients and reporting tools safely.
+A handy admin utility for when you need a local database client, backup script, or BI tool to reach DooTask's internal MySQL database on demand.
 
-## Key Features
+## How to Use
 
-- **Customizable Proxy Port Mapping**: Choose any available host proxy port in plugin settings to avoid conflicts and reduce default-port exposure.
-- **On-Demand Toggle**: Enable port mapping only when needed for maintenance or data exports, then disable it immediately afterward to stay secure.
-- **Works with Standard Database Tools**: Connect directly using popular visual database clients, backup utilities, or BI reporting software.
-- **Zero-Touch Visual Setup**: Configure everything from the DooTask plugin settings panel without manually editing core system settings.
+- **Pick a Proxy Port**: Set an unused host **Proxy Port** in plugin settings and save—your external MySQL client can connect on that port right away.
+- **Turn On Only When Needed**: Enable it while running inspections, backups, or data exports, then switch it off in Plugin Management the moment you finish.
 
-## Ideal For
+## Security Notes
 
-- System Admins & Operations: connect on demand for routine inspections, scheduled backups, or data migrations
-- Data & Reporting Teams: link external BI tools securely to build custom business dashboards and reports
-
-## Quick Start
-
-1. Admins install MySQL Port Exposure from the DooTask App Store.
-2. Open plugin settings, specify an unused proxy port (a non-default port is recommended for security), and enable the plugin.
-3. Connect with your external MySQL client on that port, and disable the plugin once maintenance is finished.
+- **Avoid the default port**: This exposes your live database port. In production, use a non-default port instead of 3306 and restrict access with your firewall.
+- **Don't leave it running unattended**: Unless you have an ongoing external connection need, disable the plugin once maintenance is complete.
 
 <!-- github-only-start -->
 ---

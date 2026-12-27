@@ -1,6 +1,6 @@
 # Manticore Search
 
-Power DooTask with fast full-text and AI semantic search that looks inside document contents and understands natural-language intent so teams find answers instantly.
+Remember what was inside a document but not its filename? Manticore Search indexes the actual text inside your files—and pairs with AI Center so plain-language searches find the right match too.
 
 <!-- github-only-start -->
 <picture>
@@ -11,23 +11,16 @@ Power DooTask with fast full-text and AI semantic search that looks inside docum
 
 ## Key Features
 
-- **Deep File Content Search**: Search inside Word, Excel, PDF, and text documents—not just filenames or titles.
-- **Hybrid Keyword & Semantic Search**: Combine exact keyword matching with AI intent understanding so natural queries like "financial analysis" surface "Q3 revenue report".
-- **Fast Multilingual Matching**: Optimized for Chinese and English workplace content to deliver responsive results even as team files grow.
-- **Workspace-Wide Discovery**: Enhance global search across files, tasks, projects, messages, and contacts without hunting module by module.
-- **Admin Search Status Panel**: Monitor index coverage, sync progress, and failed items from a dedicated admin dashboard with one-click retry and a live search test bench.
+- **Search Inside Document Text**: Matches words inside Word, Excel, PDF, and text files—not just filenames—alongside tasks, projects, messages, and contacts.
+- **Plain-Language Semantic Search**: Paired with **AI Center**, hybrid search understands what you mean so querying "financial analysis" still surfaces "Q3 revenue report".
+- **Fast Chinese & English Matching**: Tuned for bilingual workplace files so search stays snappy even as your team's archive grows.
+- **Admin Search Status Dashboard**: Check index coverage, sync progress, and failed items anytime from **Search Status**, get badge alerts when something needs attention, retry failures in one click, and test queries live.
 
-## Ideal For
+## Getting Started
 
-- All Members: locate past proposals, contracts, and reports using everyday descriptions even when exact titles are forgotten
-- Knowledge Sharing Teams: search across projects, documents, and conversations to reuse existing work faster
-- System Admins: track index health in Search Status, receive anomaly badge alerts, and trigger recovery actions in one click
-
-## Quick Start
-
-1. Install and enable Manticore Search from the DooTask App Store (pair with AI Center for automatic semantic search).
-2. Wait briefly while the system indexes existing workspace files and records in the background.
-3. Enter keywords or natural-language queries in the top search bar, and let admins monitor progress in Search Status.
+1. Once enabled, existing files and workspace data sync automatically in the background; if **AI Center** is installed, semantic search works out of the box with no extra keys.
+2. Members simply type keywords or plain-language descriptions into the top DooTask search bar.
+3. Admins can open **Search Status** anytime to monitor coverage, retry failed items, or test search quality.
 
 <!-- github-only-start -->
 ---
