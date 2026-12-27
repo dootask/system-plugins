@@ -1,0 +1,16 @@
+services:
+  meeting-room:
+    image: "dootask/meeting-room:${PLUGIN_VERSION}"
+    restart: unless-stopped
+    environment:
+      - TZ=${TIMEZONE:-PRC}
+      - MEETING_ROOM_ADMIN_USER_IDS=${MEETING_ROOM_ADMIN_USER_IDS}
+      - MEETING_ROOM_SKIP_SEED=${MEETING_ROOM_SKIP_SEED:-false}
+      - MEETING_ROOM_VERSION=${PLUGIN_VERSION}
+      - APP_SECRET=${APP_SECRET}
+      - DOOTASK_APP_ID=${DOOTASK_APP_ID:-meeting-room}
+    volumes:
+      - meeting-room-data:/app/data
+
+volumes:
+  meeting-room-data:
