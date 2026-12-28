@@ -1,6 +1,6 @@
 # AI Center
 
-Bring leading AI models right into DooTask—create tasks, look up files, and draft copy right from chat, while unlocking in-place AI assistance across documents, mind maps, and flowcharts.
+Bring leading AI models right into your workspace—create tasks, look up files, and draft copy right from chat, while unlocking in-place AI assistance across documents, mind maps, and flowcharts.
 
 <!-- github-only-start -->
 <picture>
@@ -20,7 +20,7 @@ Bring leading AI models right into DooTask—create tasks, look up files, and dr
 ## Getting Started
 
 1. Admins open **AI Center** to turn on official Doo AI or connect the organization's own cloud or local models.
-2. Members click the floating AI button anywhere in DooTask to chat and run actions, or highlight text and nodes in docs, mind maps, and flowcharts to summon AI on the spot.
+2. Members click the floating AI button anywhere in the workspace to chat and run actions, or highlight text and nodes in docs, mind maps, and flowcharts to summon AI on the spot.
 
 <!-- github-only-start -->
 ---

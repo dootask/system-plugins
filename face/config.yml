@@ -1,6 +1,6 @@
 name: Face check-in
 description:
-  en: Link on-site facial recognition terminals with DooTask so face scans sync straight to attendance logs.
+  en: Link on-site facial recognition terminals so everyday face scans sync straight into attendance logs.
   zh: 打通现场人脸考勤机，员工传一张正面照，日常刷脸记录就能自动同步到考勤。
 author: DooTask
 website: https://www.dootask.com/

@@ -16,7 +16,7 @@ const zh = {
   autoRefresh: '{n} 秒后刷新',
   loadFailed: '加载失败',
   notAdmin: '此页面仅管理员可用',
-  unauthorized: '身份验证失败，请在 DooTask 内以管理员身份打开',
+  unauthorized: '身份验证失败，请在工作台内以管理员身份打开',
 
   // 总览卡
   cardEngine: '搜索引擎',
@@ -134,7 +134,7 @@ const en: typeof zh = {
   autoRefresh: 'Refresh in {n}s',
   loadFailed: 'Failed to load',
   notAdmin: 'This page is for administrators only',
-  unauthorized: 'Authentication failed. Open this app inside DooTask as an administrator.',
+  unauthorized: 'Authentication failed. Open this app inside your workspace as an administrator.',
 
   cardEngine: 'Search engine',
   cardVector: 'Vector service (AI Assistant)',

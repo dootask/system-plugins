@@ -302,7 +302,7 @@ pub async fn create_task(
     _ => (0, name, project_id)
   }
   if task_id <= 0 {
-    raise @server.DecodeError("DooTask /api/project/task/add did not return a valid task id")
+    raise @server.DecodeError("/api/project/task/add did not return a valid task id")
   }
   { id: task_id, name: task_name, project_id: resp_project_id, raw }
 }

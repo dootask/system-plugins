@@ -604,7 +604,7 @@ pub async fn AppState::transcribe_audio(
       if resp.code == 404 {
         raise app_err(
           404,
-          "当前 DooTask 主程序版本暂不支持插件语音转写，请先升级主程序后再试",
+          "当前系统版本暂不支持插件语音转写，请先升级系统后再试",
           code="HOST_UPGRADE_REQUIRED",
         )
       }

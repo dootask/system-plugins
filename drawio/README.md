@@ -1,6 +1,6 @@
 # Drawio
 
-Sketch flowcharts, architecture diagrams, UML, org charts, and wireframes directly inside DooTask—no bouncing between desktop tools and chat threads to share screenshots.
+Sketch flowcharts, architecture diagrams, UML, org charts, and wireframes directly inside your workspace—no bouncing between desktop tools and chat threads to share screenshots.
 
 ## Highlights
 

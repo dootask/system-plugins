@@ -207,7 +207,7 @@ pub async fn AuthStore::authenticate(
         @server.PermissionDenied(msg, ..) => raise Forbidden(msg)
         e =>
           raise Unauthorized(
-            "Failed to verify DooTask token: \{@debug.to_string(e)}",
+            "Failed to verify access token: \{@debug.to_string(e)}",
           )
       }
       let ctx : UserContext = {
@@ -291,7 +291,7 @@ pub async fn ServiceTokenManager::get_token(
     @server.PermissionDenied(msg, ..) => raise Forbidden(msg)
     e =>
       raise Internal(
-        "Failed to fetch DooTask service token: \{@debug.to_string(e)}",
+        "Failed to fetch service token: \{@debug.to_string(e)}",
       )
   }
   let mut effective_ttl = self.ttl_ms

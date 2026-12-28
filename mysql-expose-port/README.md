@@ -1,6 +1,6 @@
 # MySQL Port Exposure
 
-A handy admin utility for when you need a local database client, backup script, or BI tool to reach DooTask's internal MySQL database on demand.
+A handy admin utility for when you need a local database client, backup script, or BI tool to reach the system's internal MySQL database on demand.
 
 ## How to Use
 

@@ -19,7 +19,7 @@ Remember what was inside a document but not its filename? Manticore Search index
 ## Getting Started
 
 1. Once enabled, existing files and workspace data sync automatically in the background; if **AI Center** is installed, semantic search works out of the box with no extra keys.
-2. Members simply type keywords or plain-language descriptions into the top DooTask search bar.
+2. Members simply type keywords or plain-language descriptions into the top workspace search bar.
 3. Admins can open **Search Status** anytime to monitor coverage, retry failed items, or test search quality.
 
 <!-- github-only-start -->

@@ -1,6 +1,6 @@
 # Minder
 
-Map out brainstorms, product specs, and meeting notes right inside DooTask—much easier for teammates to scan than a wall of text.
+Map out brainstorms, product specs, and meeting notes right inside your workspace—much easier for teammates to scan than a wall of text.
 
 ## Highlights
 

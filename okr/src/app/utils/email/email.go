@@ -51,7 +51,7 @@ func (s *EmailService) MailGunSend(to string, subject string, body string) error
 
 	// 设置邮件消息
 	message := mg.NewMessage(
-		fmt.Sprintf("%s <%s>", "Dootask", s.account),
+		fmt.Sprintf("%s <%s>", "OKR", s.account),
 		subject,
 		"",
 		to,
@@ -84,7 +84,7 @@ func (s *EmailService) Send(to string, subject string, body string) error {
 	}
 	m := gomail.NewMessage()
 	// 添加别名，也可以直接用<code>m.SetHeader("From", MAIL_USER)</code>
-	m.SetHeader("From", " dootask "+"<"+s.account+">")
+	m.SetHeader("From", " OKR "+"<"+s.account+">")
 	// m.SetHeader("To", to...) 	// 发送给多个用户 to []string
 	m.SetHeader("To", to)           // 发送给单个用户
 	m.SetHeader("Subject", subject) // 设置邮件主题

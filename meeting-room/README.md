@@ -15,8 +15,8 @@ Glance at the timeline to grab an open room without double-booking, auto-release
 - **Fast Default Form, Extras Tucked Away**: Enter just a title, room/time, and attendees to book; open "More options" only when you need recurring schedules, agendas, private meetings, custom reminders, or video links.
 - **Cure Ghost Meetings & Run Tablet Door Signs**: End meetings early in one click or let admins auto-release bookings if nobody checks in. Mount a tablet outside the room and open its login-free door display link for live status and walk-up booking.
 - **In-Browser Recording & Background Transcription**: Record live in the browser with auto-save or upload local meeting audio for playback, background speech-to-text transcription, and side-by-side notes.
-- **AI Minutes & One-Click Action Items**: Synthesize transcripts and notes into structured minutes (summary, decisions, open questions, and action items), turn action items directly into DooTask tasks, and share cards to attendees.
-- **Bot Alerts & Chat-Driven Booking**: Booking confirmations and pre-meeting reminders arrive as clickable cards—or simply ask DooTask AI to check open rooms, book a slot, and share minutes.
+- **AI Minutes & One-Click Action Items**: Synthesize transcripts and notes into structured minutes (summary, decisions, open questions, and action items), turn action items directly into workspace tasks, and share cards to attendees.
+- **Bot Alerts & Chat-Driven Booking**: Booking confirmations and pre-meeting reminders arrive as clickable cards—or simply ask the AI assistant to check open rooms, book a slot, and share minutes.
 
 ## Getting Started
 

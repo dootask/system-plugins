@@ -1,12 +1,12 @@
 # Face Check-in
 
-Connect your office's facial recognition attendance terminal with DooTask Check-in so employees simply walk past, scan their face, and have records sync automatically.
+Connect your office's facial recognition attendance terminal with workspace Check-in so employees simply walk past, scan their face, and have records sync automatically.
 
 ## How It Works
 
 - **Set the Service Port**: Enter the **Service Port** in plugin settings to match your compatible on-site facial recognition terminal.
 - **Enable & Enroll Faces**: Admins turn on **Face Check-in** in Check-in Settings, and members upload a clear front-facing photo under **Check-in → Check-in Settings → Face Check-in** (replaceable or removable anytime).
-- **Automatic Attendance Sync**: Every successful scan at the doorway terminal appears immediately on the DooTask attendance timeline—no manual spreadsheet exports.
+- **Automatic Attendance Sync**: Every successful scan at the doorway terminal appears immediately on the workspace attendance timeline—no manual spreadsheet exports.
 
 ## Good to Know
 

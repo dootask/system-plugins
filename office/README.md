@@ -1,12 +1,12 @@
 # OnlyOffice
 
-Edit Word, Excel, and PowerPoint files together right inside DooTask—no more emailing "Final_v3_revised.docx" back and forth.
+Edit Word, Excel, and PowerPoint files together right inside your workspace—no more emailing "Final_v3_revised.docx" back and forth.
 
 ## Highlights
 
 - **Live Multi-User Editing**: Co-edit proposals, contracts, and trackers simultaneously with live cursors, inline comments, and tracked changes.
 - **Right-Click AI Rewriting**: When paired with **AI Center**, highlight any passage and use the right-click menu to polish, shorten, expand, or summarize text in place.
-- **Synced Permissions & Larger Files**: Follows your existing DooTask file permissions, tracks version history automatically, and opens heavier spreadsheets and decks smoothly.
+- **Synced Permissions & Larger Files**: Follows your existing workspace file permissions, tracks version history automatically, and opens heavier spreadsheets and decks smoothly.
 
 ## Where to Find It
 

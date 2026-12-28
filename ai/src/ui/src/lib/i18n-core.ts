@@ -12,7 +12,7 @@ interface TranslationTree {
 const zh = {
   app: {
     title: "AI 中心",
-    unhosted: "请在 DooTask 里打开",
+    unhosted: "请在工作台中打开",
   },
   common: {
     error: "出错了",
@@ -160,7 +160,7 @@ const zh = {
     title: "账号",
     notSignedIn: "未登录",
     intro: "开通试用或登录商店账号即可使用 Doo AI 模型，无需自备 API Key。",
-    privacyNote: "使用 Doo AI 模型时，聊天内容会经由 DooTask 云端网关转发处理。",
+    privacyNote: "使用 Doo AI 模型时，聊天内容会经由云端网关转发处理。",
     trial: "试用",
     provision: "开通试用",
     provisionFailed: "开通失败",
@@ -464,7 +464,7 @@ const zh = {
 const en: typeof zh = {
   app: {
     title: "AI Center",
-    unhosted: "Open this page inside DooTask",
+    unhosted: "Open this page inside your workspace",
   },
   common: {
     error: "Something went wrong",
@@ -612,7 +612,7 @@ const en: typeof zh = {
     title: "Account",
     notSignedIn: "Not signed in",
     intro: "Start a trial or sign in with a store account to use Doo AI models. No API key of your own is needed.",
-    privacyNote: "When using Doo AI models, your chat content is relayed through the DooTask cloud gateway.",
+    privacyNote: "When using Doo AI models, your chat content is relayed through the cloud gateway.",
     trial: "Trial",
     provision: "Start trial",
     provisionFailed: "Failed to start trial",
