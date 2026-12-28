@@ -7,3 +7,6 @@ website: https://www.dootask.com/
 tags:
   - 思维导图
 knowledge_base: ./ai-kb
+categories:
+  - collaboration
+  - project

@@ -18,3 +18,8 @@ openapi:
   file: ./openapi.yaml
   service: approve
   port: 3000
+categories:
+  - collaboration
+  - hr
+  - finance
+  - admin

@@ -12,3 +12,5 @@ tags:
   - AI
   - 助手
 knowledge_base: ./ai-kb
+categories:
+  - ai

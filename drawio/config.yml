@@ -9,3 +9,5 @@ document: https://www.drawio.com/doc/
 tags:
   - 流程图
 knowledge_base: ./ai-kb
+categories:
+  - collaboration

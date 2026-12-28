@@ -27,3 +27,6 @@ menu_items:
     url_type: inline
     icon: ./logo.svg
 
+categories:
+  - collaboration
+  - project
