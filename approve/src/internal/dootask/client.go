@@ -98,10 +98,12 @@ func (c *Client) doRequest(ctx context.Context, method, pathWithQuery, token str
 		return nil, err
 	}
 	// App tokens (dta_) and PATs (dtp_) go in Authorization: Bearer; legacy user tokens go in Token.
-	if strings.HasPrefix(token, "dta_") || strings.HasPrefix(token, "dtp_") {
-		req.Header.Set("Authorization", "Bearer "+token)
-	} else {
-		req.Header.Set("Token", token)
+	if token != "" {
+		if strings.HasPrefix(token, "dta_") || strings.HasPrefix(token, "dtp_") {
+			req.Header.Set("Authorization", "Bearer "+token)
+		} else {
+			req.Header.Set("Token", token)
+		}
 	}
 	req.Header.Set("User-Agent", "DooTask-Go-Client/1.0")
 	if payload != nil {
@@ -416,6 +418,26 @@ func (c *Client) SendApprovalCard(ctx context.Context, toUserID int64, text, ope
 		msgID = &v
 	}
 	return &SentCard{DialogID: dlgID, MsgID: msgID}
+}
+
+// SetAppBadge pushes an absolute app menu badge count to DooTask via POST /api/apps/badge/set.
+func (c *Client) SetAppBadge(ctx context.Context, appID, secret string, userID int64, count int, menuKey string) error {
+	if appID == "" || secret == "" || userID <= 0 {
+		return nil
+	}
+	if count < 0 {
+		count = 0
+	}
+	payload := map[string]any{
+		"appid":    appID,
+		"secret":   secret,
+		"userid":   userID,
+		"menu_key": menuKey,
+		"count":    count,
+		"dot":      false,
+	}
+	_, err := c.doRequest(ctx, http.MethodPost, "/api/apps/badge/set", "", payload)
+	return err
 }
 
 // BuildDetailCard formats the open-micro-app markdown quote line identical to dootask-server.ts.

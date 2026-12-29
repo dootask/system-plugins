@@ -300,6 +300,8 @@ func (h *Handler) handleCounts(w http.ResponseWriter, r *http.Request) {
 		ccSet[a.InstID] = struct{}{}
 	}
 
+	h.SyncUserBadgesAsync(u.UserID)
+
 	writeOK(w, map[string]int{
 		"todo": len(todoSet),
 		"done": len(doneSet),
@@ -955,6 +957,9 @@ func (h *Handler) handleCreateInst(w http.ResponseWriter, r *http.Request) {
 
 	h.persistAttachments(id, schema, fd, u.UserID)
 	h.notifier.NotifyOnStart(r.Context(), conn, id, token, t)
+	if pendingUIDs, err := repo.ListPendingUserIDsByInst(conn, id); err == nil {
+		h.SyncUserBadgesAsync(pendingUIDs...)
+	}
 	writeCreated(w, map[string]any{"id": id})
 }
 
@@ -1289,6 +1294,7 @@ func (h *Handler) handleActTask(w http.ResponseWriter, r *http.Request) {
 				prevCc[a.UserID] = true
 			}
 		}
+		prevPending, _ := repo.ListPendingUserIDsByInst(conn, inst.ID)
 		if err := eng.Resubmit(inst.ID, fd, ""); err != nil {
 			handleEngineErr(w, err, t, "server.err.resubmitFailed")
 			return
@@ -1296,6 +1302,8 @@ func (h *Handler) handleActTask(w http.ResponseWriter, r *http.Request) {
 		h.persistAttachments(inst.ID, schema, fd, u.UserID)
 		h.notifier.NotifyOnAdvance(r.Context(), conn, inst.ID, prevTaskID, token, t, prevCc)
 		h.notifier.NotifyResult(r.Context(), conn, inst.ID, token, t)
+		nextPending, _ := repo.ListPendingUserIDsByInst(conn, inst.ID)
+		h.SyncUserBadgesAsync(append(prevPending, nextPending...)...)
 		writeOK(w, map[string]any{"ok": true})
 		return
 	}
@@ -1329,6 +1337,8 @@ func (h *Handler) handleActTask(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	prevPending, _ := repo.ListPendingUserIDsByInst(conn, inst.ID)
+
 	if err := eng.Act(inst.ID, u.UserID, body.Action, opts); err != nil {
 		handleEngineErr(w, err, t, "server.err.actFailed")
 		return
@@ -1351,6 +1361,16 @@ func (h *Handler) handleActTask(w http.ResponseWriter, r *http.Request) {
 
 	h.notifier.NotifyOnAdvance(r.Context(), conn, inst.ID, prevTaskID, token, t, prevCc)
 	h.notifier.NotifyResult(r.Context(), conn, inst.ID, token, t)
+	nextPending, _ := repo.ListPendingUserIDsByInst(conn, inst.ID)
+	affected := make([]int64, 0, len(prevPending)+len(nextPending)+len(body.AddsignTo)+2)
+	affected = append(affected, u.UserID)
+	if body.TransferTo > 0 {
+		affected = append(affected, body.TransferTo)
+	}
+	affected = append(affected, body.AddsignTo...)
+	affected = append(affected, prevPending...)
+	affected = append(affected, nextPending...)
+	h.SyncUserBadgesAsync(affected...)
 	writeOK(w, map[string]any{"ok": true})
 }
 
@@ -1423,6 +1443,7 @@ func (h *Handler) handleResubmitInst(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	prevPending, _ := repo.ListPendingUserIDsByInst(conn, instID)
 	if err := eng.Resubmit(instID, fd, body.Title); err != nil {
 		handleEngineErr(w, err, t, "server.err.resubmitFailed")
 		return
@@ -1430,6 +1451,8 @@ func (h *Handler) handleResubmitInst(w http.ResponseWriter, r *http.Request) {
 	h.persistAttachments(instID, schema, fd, u.UserID)
 	h.notifier.NotifyOnAdvance(r.Context(), conn, instID, prevTaskID, token, t, prevCc)
 	h.notifier.NotifyResult(r.Context(), conn, instID, token, t)
+	nextPending, _ := repo.ListPendingUserIDsByInst(conn, instID)
+	h.SyncUserBadgesAsync(append(prevPending, nextPending...)...)
 	writeOK(w, map[string]any{"ok": true})
 }
 
@@ -1597,12 +1620,14 @@ func (h *Handler) handleAdminVoidInst(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	prevPending, _ := repo.ListPendingUserIDsByInst(conn, id)
 	eng := engine.New(conn, engine.Deps{})
 	if err := eng.Void(id, u.UserID, reason); err != nil {
 		handleEngineErr(w, err, t, "server.err.actFailed")
 		return
 	}
 	h.notifier.NotifyVoided(r.Context(), conn, id, u.UserID, reason, auth.GetRequestToken(r), t)
+	h.SyncUserBadgesAsync(prevPending...)
 	writeOK(w, map[string]any{"ok": true})
 }
 
@@ -1651,6 +1676,7 @@ func (h *Handler) handleAdminDeleteInst(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	prevPending, _ := repo.ListPendingUserIDsByInst(conn, id)
 	tx, err := conn.Begin()
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err.Error())
@@ -1673,6 +1699,7 @@ func (h *Handler) handleAdminDeleteInst(w http.ResponseWriter, r *http.Request) 
 			h.uploads.RemoveByURL(u)
 		}
 	}
+	h.SyncUserBadgesAsync(prevPending...)
 	writeOK(w, map[string]any{"ok": true})
 }
 
@@ -1799,6 +1826,11 @@ func (h *Handler) handleRestoreBackup(w http.ResponseWriter, r *http.Request) {
 	if _, ok := h.requireAdmin(w, r, "server.err.adminOnly"); !ok {
 		return
 	}
+	prevCounts, _ := repo.ListAllPendingCounts(h.dbMgr.DB())
+	prevUsers := make([]int64, 0, len(prevCounts))
+	for uid := range prevCounts {
+		prevUsers = append(prevUsers, uid)
+	}
 	name := r.PathValue("name")
 	safety, found, err := h.backup.Restore(name)
 	if err != nil {
@@ -1809,6 +1841,7 @@ func (h *Handler) handleRestoreBackup(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, i18n.ServerT(r)("server.err.backupNotFound"))
 		return
 	}
+	h.SyncAllBadgesAsync(prevUsers...)
 	writeOK(w, map[string]any{"restored": true, "safetyBackup": safety})
 }
 

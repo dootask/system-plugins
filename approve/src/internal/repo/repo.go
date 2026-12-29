@@ -674,6 +674,78 @@ func ListPendingTasksForUser(q DBTX, userid int64) ([]model.ProcTaskRow, error) 
 	return out, rows.Err()
 }
 
+// CountPendingInstsForUser returns the distinct number of approval instances currently awaiting userid's action.
+func CountPendingInstsForUser(q DBTX, userid int64) (int, error) {
+	var count int
+	err := q.QueryRow(
+		`SELECT COUNT(DISTINCT t.inst_id)
+		 FROM proc_task t
+		 JOIN proc_actor a ON a.task_id = t.id
+		 WHERE a.userid = ? AND a.action = 'pending'
+		   AND a.role IN ('approver', 'addsign')
+		   AND t.is_finished = 0`,
+		userid,
+	).Scan(&count)
+	return count, err
+}
+
+// ListAllPendingCounts returns userid -> distinct pending instance count for all users with active todos.
+func ListAllPendingCounts(q DBTX) (map[int64]int, error) {
+	rows, err := q.Query(
+		`SELECT a.userid, COUNT(DISTINCT t.inst_id)
+		 FROM proc_task t
+		 JOIN proc_actor a ON a.task_id = t.id
+		 WHERE a.action = 'pending'
+		   AND a.role IN ('approver', 'addsign')
+		   AND t.is_finished = 0
+		 GROUP BY a.userid`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make(map[int64]int)
+	for rows.Next() {
+		var uid int64
+		var cnt int
+		if err := rows.Scan(&uid, &cnt); err != nil {
+			return nil, err
+		}
+		if uid > 0 && cnt > 0 {
+			out[uid] = cnt
+		}
+	}
+	return out, rows.Err()
+}
+
+// ListPendingUserIDsByInst returns all user IDs currently having a pending approval task on instID.
+func ListPendingUserIDsByInst(q DBTX, instID int64) ([]int64, error) {
+	rows, err := q.Query(
+		`SELECT DISTINCT a.userid
+		 FROM proc_task t
+		 JOIN proc_actor a ON a.task_id = t.id
+		 WHERE t.inst_id = ? AND a.action = 'pending'
+		   AND a.role IN ('approver', 'addsign')
+		   AND t.is_finished = 0`,
+		instID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []int64
+	for rows.Next() {
+		var uid int64
+		if err := rows.Scan(&uid); err != nil {
+			return nil, err
+		}
+		if uid > 0 {
+			out = append(out, uid)
+		}
+	}
+	return out, rows.Err()
+}
+
 // ───────────────────────── proc_actor ─────────────────────────
 
 type ProcActorInput struct {

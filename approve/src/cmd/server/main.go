@@ -38,8 +38,13 @@ func main() {
 	}
 	defer func() { _ = dbMgr.Close() }()
 
+	dtClient := dootask.NewClient(cfg.DooTaskServer, nil)
+	authenticator := auth.New(dtClient, cfg.AdminUserIDs)
+	apiHandler := api.NewHandler(cfg, dbMgr, authenticator, dtClient)
+	staticHandler := static.NewHandler(os.DirFS(cfg.StaticDir), "/apps/approve")
+
 	// First-boot hook: run idempotent legacy MySQL migration first, then seed built-in templates
-	// if the database is completely empty (non-blocking, matching db.ts behavior).
+	// if the database is completely empty, then sync all active pending approval badges to host.
 	go func() {
 		migrate.EnsureMigrated(dbMgr.DB(), cfg)
 		if res, err := seed.EnsureBuiltinSeeded(dbMgr.DB()); err != nil {
@@ -47,12 +52,8 @@ func main() {
 		} else if !res.Skipped {
 			log.Printf("[approve] seeded %d built-in templates", len(res.Created))
 		}
+		apiHandler.SyncAllBadgesAsync()
 	}()
-
-	dtClient := dootask.NewClient(cfg.DooTaskServer, nil)
-	authenticator := auth.New(dtClient, cfg.AdminUserIDs)
-	apiHandler := api.NewHandler(cfg, dbMgr, authenticator, dtClient)
-	staticHandler := static.NewHandler(os.DirFS(cfg.StaticDir), "/apps/approve")
 
 	root := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/ping" ||

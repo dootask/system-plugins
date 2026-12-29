@@ -16,6 +16,8 @@ type Config struct {
 	StaticDir     string
 	Version       string
 	DooTaskServer string
+	AppID         string
+	AppSecret     string
 	AdminUserIDs  []int64
 	MaxUploadMB   int64
 
@@ -61,6 +63,15 @@ func Load() Config {
 		server = "http://nginx"
 	}
 
+	appID := strings.TrimSpace(os.Getenv("DOOTASK_APP_ID"))
+	if appID == "" {
+		appID = strings.TrimSpace(os.Getenv("APP_ID"))
+	}
+	if appID == "" {
+		appID = "approve"
+	}
+	appSecret := strings.TrimSpace(os.Getenv("APP_SECRET"))
+
 	dbPort := 3306
 	if raw := strings.TrimSpace(os.Getenv("DB_PORT")); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
@@ -75,6 +86,8 @@ func Load() Config {
 		StaticDir:     staticDir,
 		Version:       version,
 		DooTaskServer: server,
+		AppID:         appID,
+		AppSecret:     appSecret,
 		AdminUserIDs:  ParseAdminIDs(os.Getenv("APPROVE_ADMIN_USER_IDS")),
 		MaxUploadMB:   ParseMaxUploadMB(os.Getenv("APPROVE_MAX_UPLOAD_MB")),
 		DBHost:        os.Getenv("DB_HOST"),
