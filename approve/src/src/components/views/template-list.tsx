@@ -4,13 +4,14 @@ import { FolderKanban, ListFilter, Plus, Search } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
 import { resolveCategoryLabel } from '#/lib/categories'
 import { useCategories } from '#/lib/use-categories'
-import { confirmAction, useDooTask } from '#/lib/dootask'
+import { confirmAction, toastSuccess, useDooTask } from '#/lib/dootask'
 import { cn } from '#/lib/utils'
 import { pillClass } from '#/components/ui/controls'
 import { useT } from '#/lib/i18n/context'
 import { Button } from '#/components/ui/button'
 import { Badge } from '#/components/ui/badge'
 import { Input } from '#/components/ui/input'
+import { TemplateIconBadge } from '#/components/ui/template-icon'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -58,17 +59,13 @@ interface DefRow {
 
 const STATUS_ALL = '__all__'
 
-/**
- * 宽屏表格固定列宽：骨架和真表格一样宽，数据回来列不变；模板列占剩下的。
- * 表格最小宽度 = 固定列 544 + 模板列至少 160；窄屏（< 768）换成卡片
- */
 const TABLE_CLASS = 'table-fixed min-w-[820px]'
 const COL_CLASS = {
   category: 'w-28',
-  sort: 'w-20',
+  sort: 'w-24',
   status: 'w-20',
   version: 'w-16',
-  updatedAt: 'w-36',
+  updatedAt: 'w-40',
   actions: 'w-48 text-right',
 }
 
@@ -115,6 +112,7 @@ export function TemplateList() {
       )
       .finally(() => setLoading(false))
   }
+
   useEffect(() => {
     if (dtStatus === 'ready') load()
     else if (dtStatus !== 'loading') setLoading(false)
@@ -151,6 +149,7 @@ export function TemplateList() {
       setError(e instanceof ApiError ? e.message : t('tpl.toggleFailed'))
     }
   }
+
   const del = async (d: DefRow) => {
     if (
       !(await confirmAction(
@@ -161,6 +160,7 @@ export function TemplateList() {
       return
     try {
       await api(`/defs/${d.id}`, { method: 'DELETE' })
+      void toastSuccess(t('common.delete'))
       load()
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('tpl.deleteFailed'))
@@ -170,16 +170,12 @@ export function TemplateList() {
   return (
     <div>
       <AdminTabs />
-      {/* 桌面端标题独占一行，让右上角留给胶囊 */}
-      <h1 className="page-head mb-4 text-lg font-semibold max-md:hidden">
-        {t('nav.templates')}
-      </h1>
 
-      {/* 搜索 + 筛选 + 新建（移动端用筛选图标 + 仅图标新建，桌面端保留下拉与文字按钮） */}
+      {/* 搜索 + 状态筛选 + 管理分类 & 新建 */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <div className="relative flex-1 sm:w-64 sm:flex-none">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-3" />
             <Input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
@@ -187,7 +183,6 @@ export function TemplateList() {
               className="pl-8"
             />
           </div>
-          {/* 移动端状态筛选 */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -201,7 +196,7 @@ export function TemplateList() {
               >
                 <ListFilter className="size-4" />
                 {statusFilter ? (
-                  <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" />
+                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
                 ) : null}
               </Button>
             </DropdownMenuTrigger>
@@ -224,7 +219,6 @@ export function TemplateList() {
               </DropdownMenuRadioGroup>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* 移动端分类管理 & 新建（仅图标） */}
           <Button
             variant="outline"
             size="icon"
@@ -245,8 +239,8 @@ export function TemplateList() {
             <Plus className="size-4" />
           </Button>
         </div>
-        {/* 桌面端状态筛选：胶囊按钮 */}
-        <div className="flex gap-2 max-sm:hidden">
+
+        <div className="flex gap-1.5 max-sm:hidden">
           {(
             [
               ['', 'common.all'],
@@ -264,17 +258,19 @@ export function TemplateList() {
             </button>
           ))}
         </div>
-        {/* 桌面端管理分类 & 新建 */}
+
         <div className="ml-auto flex items-center gap-2 max-sm:hidden">
           <Button variant="outline" onClick={() => setCatOpen(true)}>
-            <FolderKanban className="size-4" /> {t('tpl.manageCategories')}
+            <FolderKanban className="size-4" />
+            {t('tpl.manageCategories')}
           </Button>
           <Button
             onClick={() =>
               navigate({ to: '/admin/defs/$id', params: { id: 'new' } })
             }
           >
-            <Plus className="size-4" /> {t('tpl.create')}
+            <Plus className="size-4" />
+            {t('tpl.create')}
           </Button>
         </div>
       </div>
@@ -356,14 +352,17 @@ export function TemplateList() {
                 {rows.map((d) => (
                   <TableRow key={d.id}>
                     <TableCell>
-                      <span className="flex items-center gap-2 font-medium">
-                        <span className="text-lg leading-none">
-                          {d.icon || '📄'}
-                        </span>
+                      <span className="flex items-center gap-2.5 font-medium text-foreground">
+                        <TemplateIconBadge
+                          icon={d.icon}
+                          category={d.category}
+                          name={d.name}
+                          size="sm"
+                        />
                         <span className="truncate">{d.name}</span>
                       </span>
                     </TableCell>
-                    <TableCell className="truncate text-xs text-muted-foreground">
+                    <TableCell className="truncate text-xs text-text-2">
                       {resolveCategoryLabel(d.category, categories, t)}
                     </TableCell>
                     <TableCell>
@@ -384,16 +383,16 @@ export function TemplateList() {
                             ;(e.target as HTMLInputElement).blur()
                           }
                         }}
-                        className="h-7 w-16 px-2 text-center text-xs"
+                        className="h-7 w-16 px-2 text-center text-xs tabular-nums"
                       />
                     </TableCell>
                     <TableCell>
                       <TplStatus status={d.status} />
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="text-xs text-text-3 tabular-nums">
                       v{d.version}
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="text-xs text-text-3 tabular-nums">
                       {formatTime(d.updated_at)}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
@@ -417,7 +416,7 @@ export function TemplateList() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-destructive hover:text-destructive"
+                          className="text-danger-text hover:bg-danger-soft hover:text-danger-text"
                           onClick={() => del(d)}
                         >
                           {t('common.delete')}
@@ -433,10 +432,13 @@ export function TemplateList() {
             {rows.map((d) => (
               <ListCard key={d.id} onOpen={() => edit(d.id)}>
                 <CardTitleRow>
-                  <span className="w-6 shrink-0 text-center text-lg leading-none">
-                    {d.icon || '📄'}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  <TemplateIconBadge
+                    icon={d.icon}
+                    category={d.category}
+                    name={d.name}
+                    size="sm"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                     {d.name}
                   </span>
                   <TplStatus status={d.status} />
@@ -454,10 +456,13 @@ export function TemplateList() {
                     </DropdownMenuItem>
                   </CardMenu>
                 </CardTitleRow>
-                <CardMetaRow className="pl-8">
-                  <span className="truncate">
-                    {resolveCategoryLabel(d.category, categories, t)} ·{' '}
-                    {t('tpl.col.sort')} {d.sort_order} · v{d.version} ·{' '}
+                <CardMetaRow className="pl-9">
+                  <span>{resolveCategoryLabel(d.category, categories, t)}</span>
+                  <span className="tabular-nums">
+                    {t('tpl.col.sort')} {d.sort_order}
+                  </span>
+                  <span className="tabular-nums">v{d.version}</span>
+                  <span className="tabular-nums">
                     {t('tpl.updatedAtShort', {
                       time: formatTime(d.updated_at),
                     })}

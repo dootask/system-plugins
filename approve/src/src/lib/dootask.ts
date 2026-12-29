@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getLocale } from '#/lib/api'
 import { translate } from '#/lib/i18n/translate'
 
-// 前端侧 @dootask/tools（2.x）封装。SDK 依赖 window，一律动态 import，避免 SSR 阶段触碰。
+// 前端侧 @dootask/tools 封装。SDK 依赖 window，一律动态 import，避免测试/SSR 阶段触碰。
 
 export interface DooTaskUser {
   userid: number
@@ -51,9 +51,7 @@ function connect(): Promise<DooTaskState> {
 }
 
 /**
- * 与 DooTask 握手，取当前用户并让页面主题跟随 DooTask。
- * - 在 DooTask 里：status=ready；
- * - 直接用浏览器打开：status=standalone（接口会因缺少应用令牌返回 401，页面按状态降级展示）。
+ * 与宿主握手，取当前用户并让页面主题跟随宿主。
  */
 export function useDooTask(): DooTaskState {
   const [state, setState] = useState<DooTaskState>({
@@ -74,7 +72,115 @@ export function useDooTask(): DooTaskState {
   return state
 }
 
-/** 重要操作确认：在 DooTask 里用它的确认框，否则用 window.confirm。返回是否确认。 */
+/** 订阅宿主语言变化（握手后同步一次当前语言并监听热切换）。 */
+export function connectHostLanguage(
+  onChange: (lang: string) => void,
+): () => void {
+  let cancelled = false
+  let off: (() => void) | undefined
+  void loadTools()
+    .then(async (tools) => {
+      if (cancelled || !(await tools.isHosted())) return
+      try {
+        const lang = await tools.getLanguage()
+        if (!cancelled && lang) onChange(lang)
+      } catch {
+        /* 忽略 */
+      }
+      if (!cancelled) {
+        off = tools.onLanguageChange((next) => {
+          if (next) onChange(next)
+        })
+      }
+    })
+    .catch(() => {
+      /* 非宿主环境忽略 */
+    })
+  return () => {
+    cancelled = true
+    off?.()
+  }
+}
+
+/** 独立模式下的轻量降级 Toast（宿主内走 tools.toast.*）。 */
+function showFallbackToast(
+  message: string,
+  tone: 'success' | 'warning' | 'error' | 'info' = 'info',
+): void {
+  if (typeof document === 'undefined') return
+  const el = document.createElement('div')
+  el.setAttribute('role', 'status')
+  el.textContent = message
+  el.style.cssText = [
+    'position:fixed',
+    'left:50%',
+    'top:calc(var(--overlay-top, 0px) + 16px)',
+    'transform:translateX(-50%)',
+    'z-index:9999',
+    'max-width:min(90vw, 420px)',
+    'padding:8px 14px',
+    'border-radius:10px',
+    'font-size:13px',
+    'font-weight:500',
+    'box-shadow:var(--overlay-shadow)',
+    'background:var(--overlay)',
+    tone === 'error'
+      ? 'color:var(--danger-text)'
+      : tone === 'warning'
+        ? 'color:var(--warning-text)'
+        : tone === 'success'
+          ? 'color:var(--primary-text)'
+          : 'color:var(--text)',
+    'pointer-events:none',
+    'transition:opacity 180ms ease',
+  ].join(';')
+  document.body.appendChild(el)
+  window.setTimeout(() => {
+    el.style.opacity = '0'
+    window.setTimeout(() => el.remove(), 200)
+  }, 2400)
+}
+
+export async function toastSuccess(message: string): Promise<void> {
+  try {
+    const tools = await loadTools()
+    if (await tools.isHosted()) {
+      await tools.toast.success(message)
+      return
+    }
+  } catch {
+    /* 降级 */
+  }
+  showFallbackToast(message, 'success')
+}
+
+export async function toastError(message: string): Promise<void> {
+  try {
+    const tools = await loadTools()
+    if (await tools.isHosted()) {
+      await tools.toast.error(message)
+      return
+    }
+  } catch {
+    /* 降级 */
+  }
+  showFallbackToast(message, 'error')
+}
+
+export async function warnMessage(message: string): Promise<void> {
+  try {
+    const tools = await loadTools()
+    if (await tools.isHosted()) {
+      await tools.toast.warning(message)
+      return
+    }
+  } catch {
+    /* 降级 */
+  }
+  showFallbackToast(message, 'warning')
+}
+
+/** 重要操作确认：宿主内使用原生 dialog.confirm，独立环境降级 confirm。 */
 export async function confirmAction(
   content: string,
   title?: string,
@@ -82,8 +188,9 @@ export async function confirmAction(
   title = title ?? translate(getLocale(), 'common.confirmTitle')
   try {
     const tools = await loadTools()
-    if (await tools.isHosted())
+    if (await tools.isHosted()) {
       return await tools.dialog.confirm({ title, content })
+    }
   } catch {
     /* 取不到 SDK 时落到下方回退 */
   }
@@ -92,7 +199,7 @@ export async function confirmAction(
     : window.confirm(`${title}\n${content}`)
 }
 
-/** 预览图片（多图可左右切换）：在 DooTask 里用它的预览，否则新窗口打开当前图。 */
+/** 预览图片（多图可左右切换）：宿主内走原生 previewImage，独立模式新窗口打开。 */
 export async function previewImage(
   urls: Array<string>,
   index = 0,
@@ -111,27 +218,35 @@ export async function previewImage(
   window.open(absolute[index] ?? absolute[0], '_blank')
 }
 
-/** 轻量警告提示（如表单校验不通过）：在 DooTask 里用它的提示，否则 alert。 */
-export async function warnMessage(message: string): Promise<void> {
-  try {
-    const tools = await loadTools()
-    if (await tools.isHosted()) {
-      await tools.toast.warning(message)
-      return
-    }
-  } catch {
-    /* 取不到 SDK 时落到下方回退 */
-  }
-  if (typeof window !== 'undefined') window.alert(message)
-}
-
-/** 打开 DooTask 的用户卡片（资料、发消息等）；不在 DooTask 里或旧版不支持时不做事。 */
+/** 打开用户资料卡片；不在宿主或旧版不支持时静默跳过。 */
 export async function openUserCard(userid: number): Promise<void> {
   try {
     const tools = await loadTools()
-    if ((await tools.isHosted()) && (await tools.isSupported('openUserCard')))
+    if ((await tools.isHosted()) && (await tools.isSupported('openUserCard'))) {
       await tools.openUserCard(userid)
+    }
   } catch {
-    /* 打不开就算了 */
+    /* 忽略 */
   }
+}
+
+/** 未保存表单离开守卫（仅 dirty 时注册 onBeforeClose，保存/关闭/卸载时立即注销）。 */
+export function useBeforeCloseGuard(dirty: boolean, message?: string): void {
+  useEffect(() => {
+    if (!dirty) return
+    let cancelled = false
+    let off: (() => void) | undefined
+    void loadTools()
+      .then(async (tools) => {
+        if (cancelled || !(await tools.isHosted())) return
+        off = tools.onBeforeClose(() => message || false)
+      })
+      .catch(() => {
+        /* 忽略 */
+      })
+    return () => {
+      cancelled = true
+      off?.()
+    }
+  }, [dirty, message])
 }

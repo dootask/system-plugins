@@ -10,24 +10,27 @@ import {
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
 
-// 窄屏（< 768）列表：表格换成一条一张色块卡片，宽屏仍是表格（调用方给表格套 max-md:hidden）。
-// 卡片两行：第一行主标题 + 状态（+ ⋯ 菜单），第二行次要信息，放不下就截断。
-
-/** 卡片列表容器，只在窄屏显示 */
+/** 窄屏卡片列表容器（<768px） */
 export function CardList({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-2 md:hidden">{children}</div>
+  return <div className="flex flex-col gap-2.5 md:hidden">{children}</div>
 }
 
-/** 一张卡片；给 onOpen 时整张可点（回车 / 空格同样打开） */
+/** 独立纯白卡片：点击型使用 approve-card-hover（悬停保白底 + 柔和浮影 + 品牌绿细环，禁变灰融进画布） */
 export function ListCard({
   onOpen,
+  className,
   children,
 }: {
   onOpen?: () => void
+  className?: string
   children: ReactNode
 }) {
   if (!onOpen)
-    return <div className="rounded-2xl bg-block px-4 py-3.5">{children}</div>
+    return (
+      <div className={cn('rounded-2xl bg-block px-4 py-3.5', className)}>
+        {children}
+      </div>
+    )
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.target !== e.currentTarget) return
     if (e.key === 'Enter' || e.key === ' ') {
@@ -41,7 +44,10 @@ export function ListCard({
       tabIndex={0}
       onClick={onOpen}
       onKeyDown={onKeyDown}
-      className="cursor-pointer rounded-2xl bg-block px-4 py-3.5 outline-none hover:bg-block-hover focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className={cn(
+        'approve-card-hover cursor-pointer rounded-2xl bg-block px-4 py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        className,
+      )}
     >
       {children}
     </div>
@@ -53,7 +59,7 @@ export function CardTitleRow({ children }: { children: ReactNode }) {
   return <div className="flex min-h-6 items-center gap-2">{children}</div>
 }
 
-/** 卡片第二行：次要信息，小字次要色 */
+/** 卡片第二行：次要元信息（使用 gap-x-3 间距，禁写裸 · 分隔防折行孤点） */
 export function CardMetaRow({
   children,
   className,
@@ -64,7 +70,7 @@ export function CardMetaRow({
   return (
     <div
       className={cn(
-        'mt-1.5 flex min-h-6 items-center gap-2 text-xs text-text-3',
+        'mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-3',
         className,
       )}
     >
@@ -75,7 +81,7 @@ export function CardMetaRow({
 
 const stop = (e: SyntheticEvent) => e.stopPropagation()
 
-/** 卡片右侧「⋯」操作菜单；菜单里的点击不会冒泡成打开卡片 */
+/** 卡片右侧「⋯」操作菜单 */
 export function CardMenu({ children }: { children: ReactNode }) {
   const t = useT()
   return (
@@ -83,9 +89,9 @@ export function CardMenu({ children }: { children: ReactNode }) {
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           aria-label={t('ui.moreActions')}
-          className="-my-2 -mr-2 shrink-0 text-text-2"
+          className="-my-1 -mr-1.5 shrink-0 text-text-2"
           onClick={stop}
           onKeyDown={stop}
         >
@@ -99,10 +105,10 @@ export function CardMenu({ children }: { children: ReactNode }) {
   )
 }
 
-/** 卡片列表骨架：和真卡片同样两行高度 */
+/** 卡片列表骨架 */
 export function CardListSkeleton({ rows = 6 }: { rows?: number }) {
   return (
-    <Loading className="flex flex-col gap-2 md:hidden">
+    <Loading className="flex flex-col gap-2.5 md:hidden">
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="rounded-2xl bg-block px-4 py-3.5">
           <CardTitleRow>
@@ -110,7 +116,7 @@ export function CardListSkeleton({ rows = 6 }: { rows?: number }) {
             <Bone className="ml-auto h-[22px] w-12 rounded-full" />
           </CardTitleRow>
           <CardMetaRow>
-            <Bone className="h-3 w-48" />
+            <Bone className="h-3.5 w-48" />
           </CardMetaRow>
         </div>
       ))}

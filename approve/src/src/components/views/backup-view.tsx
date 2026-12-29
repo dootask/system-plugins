@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Database, Upload } from 'lucide-react'
 import { api, ApiError, downloadFile } from '#/lib/api'
-import { confirmAction, useDooTask } from '#/lib/dootask'
+import { confirmAction, toastSuccess, useDooTask } from '#/lib/dootask'
 import { Button } from '#/components/ui/button'
 import {
   Table,
@@ -41,10 +41,6 @@ function formatBytes(n: number): string {
   return `${(n / 1024 / 1024).toFixed(1)} MB`
 }
 
-/**
- * 宽屏表格固定列宽：骨架和真表格一样宽，数据回来列不变；文件名列占剩下的。
- * 表格最小宽度 = 固定列 464 + 文件名列至少 176；窄屏（< 768）换成卡片
- */
 const TABLE_CLASS = 'table-fixed min-w-[640px]'
 const COL_CLASS = {
   createdAt: 'w-40',
@@ -75,9 +71,11 @@ export function BackupView() {
       )
       .finally(() => setLoading(false))
   }
+
   useEffect(() => {
     if (dtStatus === 'ready') load()
     else if (dtStatus !== 'loading') setLoading(false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dtStatus])
 
   const doBackup = async () => {
@@ -86,6 +84,7 @@ export function BackupView() {
     setNotice(null)
     try {
       await api('/admin/backups', { method: 'POST' })
+      void toastSuccess(t('backup.now'))
       load()
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('backup.backupFailed'))
@@ -93,6 +92,7 @@ export function BackupView() {
       setBusy(false)
     }
   }
+
   const doUpload = async (file: File) => {
     if (busy) return
     setError(null)
@@ -125,6 +125,7 @@ export function BackupView() {
       setUploading(false)
     }
   }
+
   const doDownload = async (name: string) => {
     try {
       await downloadFile(`/admin/backups/${encodeURIComponent(name)}`)
@@ -132,6 +133,7 @@ export function BackupView() {
       setError(e instanceof ApiError ? e.message : t('backup.downloadFailed'))
     }
   }
+
   const doRestore = async (name: string) => {
     if (
       !(await confirmAction(
@@ -156,6 +158,7 @@ export function BackupView() {
       setBusy(false)
     }
   }
+
   const doDelete = async (name: string) => {
     if (
       !(await confirmAction(
@@ -168,6 +171,7 @@ export function BackupView() {
     setError(null)
     try {
       await api(`/admin/backups/${name}`, { method: 'DELETE' })
+      void toastSuccess(t('common.delete'))
       load()
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('backup.deleteFailed'))
@@ -179,10 +183,7 @@ export function BackupView() {
   return (
     <div>
       <AdminTabs />
-      {/* 桌面端标题独占一行（移动端顶部标题栏已显示） */}
-      <h1 className="page-head mb-4 text-lg font-semibold max-md:hidden">
-        {t('backup.title')}
-      </h1>
+
       <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2">
         <p className="min-w-0 flex-1 basis-60 text-sm text-text-3">
           {t('backup.desc')}
@@ -205,20 +206,24 @@ export function BackupView() {
             onClick={() => fileInput.current?.click()}
             disabled={busy || maxUploadBytes === null}
           >
-            <Upload className="size-4" />{' '}
+            <Upload className="size-4" />
             {t(uploading ? 'backup.uploading' : 'backup.upload')}
           </Button>
           <Button onClick={doBackup} disabled={busy}>
-            <Database className="size-4" /> {t('backup.now')}
+            <Database className="size-4" />
+            {t('backup.now')}
           </Button>
         </div>
       </div>
 
       {error ? <ErrorBar message={error} /> : null}
       {notice ? (
-        <p role="status" className="mb-4 break-all text-sm">
+        <div
+          role="status"
+          className="mb-4 rounded-xl bg-primary-soft px-4 py-2.5 break-all text-sm text-primary-text"
+        >
           {notice}
-        </p>
+        </div>
       ) : null}
 
       {loading ? (
@@ -272,10 +277,10 @@ export function BackupView() {
                     <TableCell className="truncate font-mono font-medium">
                       {b.name}
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="text-xs text-text-3 tabular-nums">
                       {formatTime(b.createdAt)}
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="text-xs text-text-3 tabular-nums">
                       {formatBytes(b.size)}
                     </TableCell>
                     <TableCell className="text-right whitespace-nowrap">
@@ -299,7 +304,7 @@ export function BackupView() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-destructive hover:text-destructive"
+                          className="text-danger-text hover:bg-danger-soft hover:text-danger-text"
                           onClick={() => doDelete(b.name)}
                           disabled={busy}
                         >
@@ -342,8 +347,9 @@ export function BackupView() {
                   </CardMenu>
                 </CardTitleRow>
                 <CardMetaRow>
-                  <span className="truncate">
-                    {formatBytes(b.size)} · {formatTime(b.createdAt)}
+                  <span className="tabular-nums">{formatBytes(b.size)}</span>
+                  <span className="tabular-nums">
+                    {formatTime(b.createdAt)}
                   </span>
                 </CardMetaRow>
               </ListCard>

@@ -4,7 +4,7 @@ import { segmentClass, segmentListClass } from '#/components/ui/controls'
 import { useT } from '#/lib/i18n/context'
 import type { MsgKey } from '#/lib/i18n/messages'
 
-// 「管理」三页签：移动端在内容顶部以分段控件切换（同「我审批的」）；桌面端由左侧边栏切换，故隐藏。
+// 「管理」二级分段切换（桌面端 + 移动端统一呈现）
 const ADMIN_TABS: Array<{ path: string; labelKey: MsgKey }> = [
   { path: '/admin/insts', labelKey: 'adminInst.title' },
   { path: '/stats', labelKey: 'nav.stats' },
@@ -22,16 +22,24 @@ export function AdminTabs() {
   const raw = useRouterState({ select: (s) => s.location.pathname })
   const pathname = normalize(raw)
   return (
-    <div className={cn(segmentListClass, 'mb-4 w-full md:hidden')}>
-      {ADMIN_TABS.map((tab) => (
-        <Link
-          key={tab.path}
-          to={tab.path}
-          className={cn(segmentClass(pathname === tab.path), 'flex-1 px-2')}
-        >
-          {t(tab.labelKey)}
-        </Link>
-      ))}
+    <div className="mb-4 flex items-center">
+      <nav
+        aria-label={t('nav.tab.manage')}
+        className={cn(segmentListClass, 'max-md:w-full')}
+      >
+        {ADMIN_TABS.map((tab) => (
+          <Link
+            key={tab.path}
+            to={tab.path}
+            className={cn(
+              segmentClass(pathname === tab.path),
+              'max-md:flex-1 max-md:px-2',
+            )}
+          >
+            {t(tab.labelKey)}
+          </Link>
+        ))}
+      </nav>
     </div>
   )
 }

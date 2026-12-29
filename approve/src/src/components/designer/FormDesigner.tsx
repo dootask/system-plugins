@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronUp, Plus, Trash2 } from 'lucide-react'
 import { cn } from '#/lib/utils'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
@@ -28,11 +28,6 @@ import type {
   FormSchema,
 } from '#/lib/form/types'
 
-// ────────────────────────────────────────────────────────────────────────
-// 表单设计器：可视化增删改/排序字段（13 种类型），配 label/required/options/
-// 子表 columns/校验规则 → 产出 FormSchema。右侧实时预览复用 FormRenderer。
-// ────────────────────────────────────────────────────────────────────────
-
 export function FormDesigner({
   value,
   onChange,
@@ -44,9 +39,8 @@ export function FormDesigner({
   const [previewValue, setPreviewValue] = React.useState<
     Record<string, unknown>
   >({})
-  /** 窄屏预览排在设计区下面，默认收起，免得和字段设置混在一起；宽屏并排常显 */
   const [previewOpen, setPreviewOpen] = React.useState(false)
-  // schema 变化时重置预览值（字段可能增删）。
+
   React.useEffect(() => {
     setPreviewValue(initialFormValue(value))
   }, [value])
@@ -67,10 +61,10 @@ export function FormDesigner({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid gap-5 lg:grid-cols-2">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-block p-3.5">
+          <span className="mr-1 text-xs font-medium text-text-3">
             {t('designer.form.addField')}
           </span>
           {FIELD_TYPES.map((m) => (
@@ -78,7 +72,7 @@ export function FormDesigner({
               key={m.type}
               type="button"
               onClick={() => addField(m.type)}
-              className="h-7 rounded-md bg-fill-button px-2.5 text-xs transition-colors hover:bg-fill-button-hover pointer-coarse:h-8"
+              className="h-7 rounded-lg bg-fill-button px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-fill-button-hover pointer-coarse:h-8"
             >
               {t(m.labelKey)}
             </button>
@@ -86,7 +80,7 @@ export function FormDesigner({
         </div>
 
         {value.length === 0 ? (
-          <p className="rounded-2xl bg-block py-8 text-center text-sm text-text-3">
+          <p className="rounded-2xl bg-block py-10 text-center text-sm text-text-3">
             {t('designer.form.clickToAdd')}
           </p>
         ) : (
@@ -113,7 +107,7 @@ export function FormDesigner({
           type="button"
           aria-expanded={previewOpen}
           onClick={() => setPreviewOpen((v) => !v)}
-          className="flex items-center gap-1 rounded-md text-sm font-medium text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-lg:h-8 lg:pointer-events-none"
+          className="flex items-center gap-1 rounded-md text-xs font-semibold tracking-wide text-text-3 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 max-lg:h-8 lg:pointer-events-none"
         >
           {t('designer.form.livePreview')}
           <ChevronDown
@@ -130,9 +124,7 @@ export function FormDesigner({
           )}
         >
           {value.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              {t('designer.form.noFields')}
-            </p>
+            <p className="text-sm text-text-3">{t('designer.form.noFields')}</p>
           ) : (
             <FormRenderer
               schema={value}
@@ -169,22 +161,42 @@ function FieldEditor({
   const typeMeta = FIELD_TYPES.find((m) => m.type === field.type)
 
   return (
-    <div className="rounded-xl bg-block">
-      <div className="flex items-center gap-2 px-3 py-2.5">
-        <span className="rounded-md bg-fill px-1.5 py-0.5 text-xs text-text-2">
-          {typeMeta ? t(typeMeta.labelKey) : null}
-        </span>
-        <span className="flex-1 truncate text-sm font-medium">
-          {field.label || field.key}
-          {field.required ? (
-            <span className="ml-0.5 text-destructive">*</span>
-          ) : null}
-        </span>
+    <div className="overflow-hidden rounded-xl bg-block">
+      <div
+        className={cn(
+          'flex h-11 items-center gap-2 px-3.5 transition-colors',
+          open
+            ? 'bg-black/[0.025] dark:bg-white/[0.03] hover:bg-block-hover'
+            : 'hover:bg-block-hover',
+        )}
+      >
+        <button
+          type="button"
+          aria-expanded={open}
+          onClick={() => setOpen((o) => !o)}
+          className="flex min-w-0 flex-1 items-center gap-2 text-left outline-none"
+        >
+          <ChevronRight
+            className={cn(
+              'size-4 shrink-0 text-text-3 transition-transform duration-200',
+              open && 'rotate-90',
+            )}
+          />
+          <span className="shrink-0 rounded-md bg-fill px-1.5 py-0.5 text-xs text-text-2">
+            {typeMeta ? t(typeMeta.labelKey) : null}
+          </span>
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+            {field.label || field.key}
+            {field.required ? (
+              <span className="ml-0.5 text-danger-text">*</span>
+            ) : null}
+          </span>
+        </button>
         <button
           type="button"
           disabled={isFirst}
           onClick={onMoveUp}
-          className="text-muted-foreground hover:text-foreground disabled:opacity-30"
+          className="rounded p-1 text-text-3 transition-colors hover:bg-fill hover:text-foreground disabled:opacity-30"
         >
           <ChevronUp className="size-4" />
         </button>
@@ -192,95 +204,106 @@ function FieldEditor({
           type="button"
           disabled={isLast}
           onClick={onMoveDown}
-          className="text-muted-foreground hover:text-foreground disabled:opacity-30"
+          className="rounded p-1 text-text-3 transition-colors hover:bg-fill hover:text-foreground disabled:opacity-30"
         >
           <ChevronDown className="size-4" />
         </button>
         <button
           type="button"
-          onClick={() => setOpen((o) => !o)}
-          className="text-xs text-link hover:underline"
-        >
-          {open ? t('designer.form.collapse') : t('designer.form.configure')}
-        </button>
-        <button
-          type="button"
           onClick={onDelete}
-          className="text-muted-foreground hover:text-destructive"
+          className="rounded p-1 text-text-3 transition-colors hover:bg-danger-soft hover:text-danger-text"
         >
           <Trash2 className="size-4" />
         </button>
       </div>
 
-      {open ? (
-        <div className="space-y-3 px-3 pt-1 pb-3">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <Label className="text-xs">{t('designer.form.label')}</Label>
-              <Input
-                value={field.label}
-                onChange={(e) => onChange({ label: e.target.value })}
-              />
+      <div
+        className="grid transition-[grid-template-rows] duration-200"
+        style={{ gridTemplateRows: open ? '1fr' : '0fr' }}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className="space-y-3 px-4 py-3.5">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs text-text-2">
+                  {t('designer.form.label')}
+                </Label>
+                <Input
+                  value={field.label}
+                  onChange={(e) => onChange({ label: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-text-2">
+                  {t('designer.form.fieldKey')}
+                </Label>
+                <Input
+                  value={field.key}
+                  onChange={(e) => onChange({ key: e.target.value })}
+                />
+              </div>
             </div>
-            <div className="space-y-1">
-              <Label className="text-xs">{t('designer.form.fieldKey')}</Label>
-              <Input
-                value={field.key}
-                onChange={(e) => onChange({ key: e.target.value })}
-              />
-            </div>
-          </div>
 
-          {field.type !== 'desc' ? (
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={!!field.required}
-                onChange={(e) => onChange({ required: e.target.checked })}
-              />
-              {t('designer.form.required')}
-            </label>
-          ) : null}
+            {field.type !== 'desc' ? (
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-foreground">
+                <input
+                  type="checkbox"
+                  checked={!!field.required}
+                  onChange={(e) => onChange({ required: e.target.checked })}
+                  className="size-4 rounded accent-[var(--brand)]"
+                />
+                {t('designer.form.required')}
+              </label>
+            ) : null}
 
-          {field.type === 'desc' ? (
+            {field.type === 'desc' ? (
+              <div className="space-y-1">
+                <Label className="text-xs text-text-2">
+                  {t('designer.form.descText')}
+                </Label>
+                <Input
+                  value={field.props?.text ?? ''}
+                  onChange={(e) =>
+                    onChange({
+                      props: { ...field.props, text: e.target.value },
+                    })
+                  }
+                />
+              </div>
+            ) : null}
+
+            {typeMeta?.hasOptions ? (
+              <OptionsEditor
+                t={t}
+                options={field.options ?? []}
+                onChange={(options) => onChange({ options })}
+              />
+            ) : null}
+
+            {field.type === 'table' ? (
+              <ColumnsEditor
+                t={t}
+                columns={field.columns ?? []}
+                onChange={(columns) => onChange({ columns })}
+              />
+            ) : null}
+
+            <RulesEditor t={t} field={field} onChange={onChange} />
+
             <div className="space-y-1">
-              <Label className="text-xs">{t('designer.form.descText')}</Label>
+              <Label className="text-xs text-text-2">
+                {t('designer.form.helpText')}
+              </Label>
               <Input
-                value={field.props?.text ?? ''}
+                value={field.hint ?? ''}
                 onChange={(e) =>
-                  onChange({ props: { ...field.props, text: e.target.value } })
+                  onChange({ hint: e.target.value || undefined })
                 }
               />
             </div>
-          ) : null}
-
-          {typeMeta?.hasOptions ? (
-            <OptionsEditor
-              t={t}
-              options={field.options ?? []}
-              onChange={(options) => onChange({ options })}
-            />
-          ) : null}
-
-          {field.type === 'table' ? (
-            <ColumnsEditor
-              t={t}
-              columns={field.columns ?? []}
-              onChange={(columns) => onChange({ columns })}
-            />
-          ) : null}
-
-          <RulesEditor t={t} field={field} onChange={onChange} />
-
-          <div className="space-y-1">
-            <Label className="text-xs">{t('designer.form.helpText')}</Label>
-            <Input
-              value={field.hint ?? ''}
-              onChange={(e) => onChange({ hint: e.target.value || undefined })}
-            />
           </div>
         </div>
-      ) : null}
+      </div>
     </div>
   )
 }
@@ -298,17 +321,15 @@ function OptionsEditor({
     onChange(options.map((o, j) => (j === i ? { ...o, ...p } : o)))
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs">{t('designer.form.options')}</Label>
+      <Label className="text-xs text-text-2">{t('designer.form.options')}</Label>
       {options.map((o, i) => (
         <div key={i} className="flex items-center gap-2">
           <Input
-            className="h-8"
             placeholder={t('designer.form.optionLabelPlaceholder')}
             value={o.label}
             onChange={(e) => patch(i, { label: e.target.value })}
           />
           <Input
-            className="h-8"
             placeholder={t('designer.form.optionValuePlaceholder')}
             value={String(o.value)}
             onChange={(e) => patch(i, { value: e.target.value })}
@@ -316,7 +337,7 @@ function OptionsEditor({
           <button
             type="button"
             onClick={() => onChange(options.filter((_, j) => j !== i))}
-            className="text-muted-foreground hover:text-destructive"
+            className="shrink-0 rounded p-1 text-text-3 hover:bg-danger-soft hover:text-danger-text"
           >
             <Trash2 className="size-4" />
           </button>
@@ -335,7 +356,7 @@ function OptionsEditor({
           ])
         }
       >
-        <Plus className="size-3" /> {t('designer.form.addOption')}
+        <Plus className="size-3.5" /> {t('designer.form.addOption')}
       </Button>
     </div>
   )
@@ -367,13 +388,18 @@ function ColumnsEditor({
     ])
   }
   return (
-    <div className="space-y-1.5 rounded-lg bg-canvas p-2">
-      <Label className="text-xs">{t('designer.form.subtableColumns')}</Label>
+    <div className="space-y-2 rounded-xl bg-block-2 p-3">
+      <Label className="text-xs text-text-2">
+        {t('designer.form.subtableColumns')}
+      </Label>
       {columns.map((c, i) => (
-        <div key={i} className="space-y-2 rounded-md bg-block p-2">
+        <div
+          key={i}
+          className="space-y-2 border-b border-separator pb-2.5 last:border-b-0 last:pb-0"
+        >
           <div className="flex items-center gap-2">
             <Input
-              className="h-8 min-w-0 flex-1"
+              className="min-w-0 flex-1"
               placeholder={t('designer.form.columnNamePlaceholder')}
               value={c.label}
               onChange={(e) => patch(i, { label: e.target.value })}
@@ -381,14 +407,14 @@ function ColumnsEditor({
             <button
               type="button"
               onClick={() => onChange(columns.filter((_, j) => j !== i))}
-              className="shrink-0 text-muted-foreground hover:text-destructive"
+              className="shrink-0 rounded p-1 text-text-3 hover:bg-danger-soft hover:text-danger-text"
             >
               <Trash2 className="size-4" />
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Input
-              className="h-8 w-28"
+              className="w-28"
               placeholder="key"
               value={c.key}
               onChange={(e) => patch(i, { key: e.target.value })}
@@ -397,7 +423,7 @@ function ColumnsEditor({
               value={c.type}
               onValueChange={(v) => patch(i, { type: v as FieldType })}
             >
-              <SelectTrigger className="h-8 w-28">
+              <SelectTrigger className="w-28">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -408,11 +434,12 @@ function ColumnsEditor({
                 ))}
               </SelectContent>
             </Select>
-            <label className="flex items-center gap-1 text-xs">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-foreground">
               <input
                 type="checkbox"
                 checked={!!c.required}
                 onChange={(e) => patch(i, { required: e.target.checked })}
+                className="size-3.5 rounded accent-[var(--brand)]"
               />
               {t('designer.form.required')}
             </label>
@@ -420,7 +447,7 @@ function ColumnsEditor({
         </div>
       ))}
       <Button variant="outline" size="sm" onClick={addCol}>
-        <Plus className="size-3" /> {t('designer.form.addColumn')}
+        <Plus className="size-3.5" /> {t('designer.form.addColumn')}
       </Button>
     </div>
   )
@@ -443,9 +470,8 @@ function RulesEditor({
     label: string,
   ) => (
     <div className="space-y-1">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-xs text-text-2">{label}</Label>
       <Input
-        className="h-8"
         type="number"
         value={r[key] ?? ''}
         onChange={(e) =>
@@ -478,9 +504,10 @@ function RulesEditor({
           {numInput('minLength', t('designer.form.ruleMinLength'))}
           {numInput('maxLength', t('designer.form.ruleMaxLength'))}
           <div className="col-span-2 space-y-1">
-            <Label className="text-xs">{t('designer.form.rulePattern')}</Label>
+            <Label className="text-xs text-text-2">
+              {t('designer.form.rulePattern')}
+            </Label>
             <Input
-              className="h-8"
               value={r.pattern ?? ''}
               onChange={(e) =>
                 onChange({

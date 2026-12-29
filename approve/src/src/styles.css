@@ -4,31 +4,29 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-  /* 颜色同 DooTask 主题 token（主程序 resources/web/src/styles/tokens.css），深浅各一套；界面靠色块分层，不用边框和投影 */
+  /* 严格对齐主程序 tokens.css & base.css，浅灰画布 + 纯白卡片无边框色块分层 */
   font-family:
     'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
-  /* 配色方案写在根元素上：和 DooTask 不一致时浏览器会给 iframe 铺不透明的白底，透明背景就透不出 canvas */
   color-scheme: light;
   --radius: 0.625rem;
-  /* 胶囊、安全区（lib/host-layout.ts 按 DooTask 推送写入，没有时用这里的默认值） */
+
+  /* 仅预设安全区默认值；--capsule-* 由 host-layout.ts 动态注入，无胶囊时自动回退 */
   --safe-area-top: 0px;
   --safe-area-bottom: 0px;
   --overlay-top: 0px;
-  --capsule-top: 12px;
-  --capsule-height: 32px;
-  --capsule-right: 16px;
-  --capsule-inset: 16px;
-  /* canvas：应用默认底色（页面不铺底，透出 DooTask 的这个颜色）；block：放在 canvas 上的色块（卡片、侧栏）；segment：分段切换选中项 */
-  --canvas: #ffffff;
-  --block: #f7f8fa;
-  --block-hover: #f0f1f4;
+
+  /* 画布与表面色 */
+  --canvas: #f2f3f5;
+  --block: #ffffff;
+  --block-2: #f7f8fa;
+  --block-hover: #f7f8fa;
   --segment: #ffffff;
-  /* surface：输入框聚焦时的底；overlay：下拉、弹窗等浮层 */
   --surface: #ffffff;
   --overlay: #ffffff;
   --mask: rgba(0, 0, 0, 0.4);
-  /* fill：半透明填充（输入框、标签、按钮），叠在什么底色上都成立 */
+
+  /* 半透明填充与分隔线 */
   --fill: rgba(8, 20, 56, 0.06);
   --fill-hover: rgba(8, 20, 56, 0.04);
   --fill-pressed: rgba(8, 20, 56, 0.08);
@@ -36,10 +34,14 @@
   --fill-button-hover: rgba(8, 20, 56, 0.13);
   --fill-strong: rgba(8, 20, 56, 0.17);
   --separator: rgba(8, 20, 56, 0.06);
+
+  /* 文本层级 */
   --text: #1f2329;
   --text-2: #646a73;
   --text-3: #8f959e;
   --text-4: #bbbfc4;
+
+  /* 品牌绿与状态语义色 */
   --brand: #84c56a;
   --brand-hover: #96ce80;
   --brand-pressed: #79b461;
@@ -56,13 +58,16 @@
   --info-text: #1c6bd5;
   --info-soft: rgba(47, 122, 229, 0.1);
   --link: #1c6bd5;
+
+  /* 输入态与阴影 */
   --input-border-hover: rgba(132, 197, 106, 0.75);
   --input-border-focus: #84c56a;
   --overlay-shadow:
     0 0 0 1px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
+  --drawer-shadow: -8px 0 30px rgba(0, 0, 0, 0.12);
   --segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 
-  /* shadcn 组件用的角色名，映射到上面的 token */
+  /* shadcn 语义映射 */
   --background: var(--canvas);
   --foreground: var(--text);
   --card: var(--block);
@@ -93,7 +98,8 @@
   color-scheme: dark;
   --canvas: #0f0f11;
   --block: #1c1c1e;
-  --block-hover: #242426;
+  --block-2: #242426;
+  --block-hover: #28282b;
   --segment: #3a3a3c;
   --surface: #1c1c1e;
   --overlay: #2c2c2e;
@@ -104,7 +110,7 @@
   --fill-button: rgba(255, 255, 255, 0.12);
   --fill-button-hover: rgba(255, 255, 255, 0.16);
   --fill-strong: rgba(255, 255, 255, 0.2);
-  --separator: rgba(255, 255, 255, 0.06);
+  --separator: rgba(255, 255, 255, 0.08);
   --text: #f2f2f2;
   --text-2: #aeaeb2;
   --text-3: #98989d;
@@ -120,23 +126,29 @@
   --danger: #d9473f;
   --danger-hover: #e5534b;
   --danger-text: #ff7a72;
-  --danger-soft: rgba(240, 74, 74, 0.16);
-  --info: #3b82e8;
+  --danger-soft: rgba(255, 105, 97, 0.16);
+  --info: #3478db;
   --info-text: #6aa6f5;
-  --info-soft: rgba(106, 166, 245, 0.16);
+  --info-soft: rgba(91, 156, 240, 0.16);
   --link: #6aa6f5;
   --input-border-hover: rgba(132, 197, 106, 0.6);
+  --input-border-focus: #84c56a;
   --overlay-shadow:
     0 0 0 1px rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --drawer-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08), -12px 0 36px rgba(0, 0, 0, 0.45);
   --segment-shadow: none;
   --chart-1: #5e9e48;
-  --chart-2: #3b82e8;
+  --chart-2: #3478db;
   --chart-3: #c98419;
   --chart-4: #d9473f;
   --chart-5: #98989d;
 }
 
 @theme inline {
+  --font-sans:
+    'Helvetica Neue', Helvetica, 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', '微软雅黑', Arial, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -167,6 +179,7 @@
   --color-chart-5: var(--chart-5);
   --color-canvas: var(--canvas);
   --color-block: var(--block);
+  --color-block-2: var(--block-2);
   --color-block-hover: var(--block-hover);
   --color-segment: var(--segment);
   --color-surface: var(--surface);
@@ -200,10 +213,11 @@
   --color-input-border-hover: var(--input-border-hover);
   --color-input-border-focus: var(--input-border-focus);
   --shadow-overlay: var(--overlay-shadow);
+  --shadow-drawer: var(--drawer-shadow);
   --shadow-segment: var(--segment-shadow);
 }
 
-/* 骨架色块：前 300ms 不显示（数据很快回来时不闪骨架，直接出内容），之后淡入再呼吸 */
+/* 骨架色块：前 300ms 隐藏，避免快响应闪屏 */
 @utility animate-bone {
   animation:
     bone-in 200ms ease-out 300ms both,
@@ -222,17 +236,6 @@
   }
 }
 
-/* 宽屏页面首行（标题、面包屑）：和胶囊同一条中线，右侧让出胶囊（内容区右边距已是胶囊离右的距离） */
-@utility page-head {
-  @media (width >= 48rem) {
-    display: flex;
-    align-items: center;
-    min-height: var(--capsule-height);
-    margin-top: var(--capsule-top);
-    padding-right: calc(var(--capsule-inset) - var(--capsule-right));
-  }
-}
-
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -241,14 +244,132 @@
   body {
     height: 100%;
   }
-  /* 不铺底色，透出 DooTask 应用的默认底色（canvas） */
   body {
     @apply bg-transparent text-foreground;
+    font-size: 14px;
+    line-height: 1.5;
   }
 }
 
-/* 图片缩略图棋盘格底：透明背景的图片（如带透明的 PNG）能透出方格便于辨识透明区域；
-   不透明图片会完全盖住方格，故无需在后端判定透明与否（approve 未引入 sharp）。 */
+/* 独立可点击白卡悬停：保持纯白/原底色，改用柔和浮影 + 品牌绿细环（防浅色变灰融进画布） */
+.approve-card-hover {
+  transition: box-shadow 180ms ease;
+}
+
+@media (hover: hover) {
+  .approve-card-hover:hover {
+    box-shadow:
+      0 4px 14px rgba(15, 23, 42, 0.06),
+      0 0 0 1px rgba(132, 197, 106, 0.35);
+  }
+  .dark .approve-card-hover:hover {
+    box-shadow:
+      0 4px 16px rgba(0, 0, 0, 0.28),
+      0 0 0 1px rgba(94, 158, 72, 0.45);
+  }
+}
+
+/* 顶栏标准间距与宿主胶囊对齐契约（UI_GUIDELINES §2.2） */
+.approve-header {
+  background: transparent;
+  border-bottom: none;
+  padding: var(--capsule-top, 12px) var(--capsule-inset, 16px) 12px 16px;
+  min-height: calc(var(--capsule-top, 12px) + var(--capsule-height, 30px) + 12px);
+}
+
+@media (min-width: 768px) {
+  .approve-header {
+    padding: var(--capsule-top, 12px) var(--capsule-inset, 24px) 12px 24px;
+  }
+}
+
+/* 抽屉头与动态胶囊对齐（UI_GUIDELINES §3.2 & §4.2） */
+.approve-drawer-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: var(--capsule-top, 12px) var(--capsule-inset, 16px) 12px 12px;
+}
+
+@media (min-width: 768px) {
+  .approve-drawer-header {
+    padding: var(--drawer-capsule-top, 16px) var(--drawer-capsule-inset, 20px) 12px 16px;
+  }
+}
+
+/* 抽屉与遮罩双向过渡动效（UI_GUIDELINES §4.3） */
+.approve-backdrop {
+  background: var(--mask);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.approve-backdrop[data-state='open'] {
+  opacity: 1;
+}
+
+.approve-backdrop[data-state='closed'] {
+  transition-duration: 160ms;
+}
+
+.approve-drawer-panel {
+  transform: translateX(100%);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.approve-drawer-panel[data-state='open'] {
+  transform: translateX(0);
+}
+
+.approve-drawer-panel[data-state='closed'] {
+  transition-duration: 180ms;
+  transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .approve-backdrop,
+  .approve-drawer-panel {
+    transition-duration: 1ms !important;
+  }
+}
+
+/* 圆形/胶囊数字角标光学垂直居中（UI_GUIDELINES §1.3） */
+.rounded-full.leading-none.tabular-nums {
+  font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+}
+
+.rounded-full.leading-none.tabular-nums > span {
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
+/* iOS WebKit 日期/时间输入控件补丁（UI_GUIDELINES §5.4） */
+input:is([type='date'], [type='datetime-local'], [type='time']) {
+  -webkit-appearance: none;
+  appearance: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  inline-size: 100%;
+  min-width: 0;
+  max-width: 100%;
+  padding-block: 0;
+  box-sizing: border-box;
+  text-align: left;
+  line-height: 1.25;
+}
+
+input:is([type='date'], [type='datetime-local'], [type='time'])::-webkit-date-and-time-value {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  text-align: left;
+}
+
+/* 图片缩略图棋盘格底 */
 .img-checkerboard {
   background-color: var(--surface);
   background-image:

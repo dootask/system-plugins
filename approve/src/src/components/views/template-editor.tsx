@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
+import { Loader2 } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
+import { toastSuccess } from '#/lib/dootask'
 import { Button } from '#/components/ui/button'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
@@ -11,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '#/components/ui/select'
-import { EmojiPicker } from '#/components/ui/emoji-picker'
+import { TemplateIconPicker } from '#/components/ui/template-icon'
 import { segmentClass, segmentListClass } from '#/components/ui/controls'
 import {
   ErrorBar,
@@ -23,8 +25,6 @@ import { FormDesigner } from '#/components/designer/FormDesigner'
 import { FlowDesigner } from '#/components/designer/FlowDesigner'
 import { TemplateImportDialog } from '#/components/views/template-import-dialog'
 import { validateFormSchema } from '#/lib/form/validate'
-// 直接从纯模块 engine/flow 引入：经 engine 桶文件会牵入 engine.ts→lib/db（node:fs），
-// 把服务端专用代码打进客户端 bundle，渲染设计器时报 "o is not a function"。
 import { validateFlowTree } from '#/lib/engine/flow'
 import { makeStart } from '#/lib/designer/utils'
 import { categoryDisplayName, groupOf } from '#/lib/categories'
@@ -83,6 +83,7 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
         ),
       )
       .finally(() => setLoading(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, isNew])
 
   const save = async () => {
@@ -122,7 +123,8 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
       } else {
         await api(`/defs/${id}`, { method: 'PUT', json: body })
       }
-      navigate({ to: '/admin' })
+      void toastSuccess(t('common.save'))
+      void navigate({ to: '/admin' })
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('designer.tpl.saveFailed'))
       setSaving(false)
@@ -139,12 +141,13 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
     <>
       <Button
         variant="outline"
-        onClick={() => navigate({ to: '/admin' })}
+        onClick={() => void navigate({ to: '/admin' })}
         disabled={saving}
       >
         {t('common.cancel')}
       </Button>
       <Button onClick={save} disabled={saving || loading}>
+        {saving ? <Loader2 className="size-4 animate-spin" /> : null}
         {saving ? t('designer.tpl.saving') : t('common.save')}
       </Button>
     </>
@@ -152,17 +155,18 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
 
   return (
     <div className="space-y-4">
-      {/* 宽屏取消、保存放在标题行（和胶囊同一行），手机留在内容底部 */}
       <SubPageBreadcrumb
         parent="/admin"
         current={
           isNew ? t('designer.tpl.newTemplate') : t('designer.tpl.editTemplate')
         }
-        actions={actions}
+        actions={
+          <div className="hidden items-center gap-2 md:flex">{actions}</div>
+        }
       />
+
       {error ? <ErrorBar message={error} /> : null}
 
-      {/* 页签（操作按钮已移到底部浮动操作栏） */}
       <div className="flex min-w-0 items-center gap-3">
         <div className={segmentListClass}>
           {TABS.map((tb) => (
@@ -176,13 +180,12 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
             </button>
           ))}
         </div>
-        {/* 模板导入：仅新建时出现；点击不切页签，而是弹出预设选择框。 */}
         {isNew ? (
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={() => setImportOpen(true)}
-            className="ml-auto shrink-0 text-text-2"
+            className="ml-auto shrink-0"
           >
             {t('designer.tpl.tabImport')}
           </Button>
@@ -193,21 +196,28 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
         <TemplateImportDialog
           open={importOpen}
           onOpenChange={setImportOpen}
-          onImported={() => navigate({ to: '/admin' })}
+          onImported={() => void navigate({ to: '/admin' })}
         />
       ) : null}
 
       {loading ? (
-        <Loading className="max-w-md">
-          <FormSkeleton fields={2} />
-        </Loading>
+        <div className="max-w-lg rounded-2xl bg-block p-5">
+          <Loading>
+            <FormSkeleton fields={3} />
+          </Loading>
+        </div>
       ) : tab === 'basic' ? (
-        <div className="max-w-md space-y-4">
+        <div className="max-w-lg space-y-4 rounded-2xl bg-block p-5">
           <div className="space-y-1.5">
-            <Label>{t('designer.tpl.templateName')}</Label>
-            {/* 图标（emoji）放输入框前面，与名称合并成一行 */}
+            <Label className="text-[13px] font-medium text-text-2">
+              {t('designer.tpl.templateName')}
+            </Label>
             <div className="flex items-center gap-2">
-              <EmojiPicker value={icon} onChange={setIcon} />
+              <TemplateIconPicker
+                value={icon}
+                category={category}
+                onChange={setIcon}
+              />
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
@@ -216,7 +226,9 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label>{t('designer.tpl.category')}</Label>
+            <Label className="text-[13px] font-medium text-text-2">
+              {t('designer.tpl.category')}
+            </Label>
             <Select
               value={groupOf(
                 category,
@@ -237,7 +249,10 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="tpl-sort-order">
+            <Label
+              htmlFor="tpl-sort-order"
+              className="text-[13px] font-medium text-text-2"
+            >
               {t('designer.tpl.sortOrder')}
             </Label>
             <Input
@@ -247,7 +262,7 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
               value={sortOrder}
               onChange={(e) => setSortOrder(e.target.value)}
             />
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-3">
               {t('designer.tpl.sortOrderHint')}
             </p>
           </div>
@@ -262,9 +277,8 @@ export function TemplateEditor({ idParam }: { idParam: string }) {
         <FlowDesigner value={flow} schema={schema} onChange={setFlow} />
       ) : null}
 
-      {/* 手机的操作栏在内容底部 */}
       {loading ? null : (
-        <div className="flex justify-end gap-2 md:hidden">{actions}</div>
+        <div className="flex justify-end gap-2 pt-2 md:hidden">{actions}</div>
       )}
     </div>
   )

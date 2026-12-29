@@ -3,19 +3,12 @@ import { ArrowDown, ArrowUp, Loader2, Plus, Trash2 } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
 import { categoryDisplayName } from '#/lib/categories'
 import { updateCategoriesCache, useCategories } from '#/lib/use-categories'
+import { toastSuccess } from '#/lib/dootask'
 import { useT } from '#/lib/i18n/context'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#/components/ui/dialog'
+import { Drawer } from '#/components/ui/drawer'
 import { Input } from '#/components/ui/input'
-import { ScrollArea } from '#/components/ui/scroll-area'
 import { ErrorBar } from '#/components/ui/misc'
 import type { CategoryItem } from '#/lib/types'
 
@@ -27,7 +20,7 @@ interface DraftCategory {
 
 let seq = 0
 
-/** 管理员自定义模板分类大栏（重命名 / 新增 / 排序 / 删除）。 */
+/** 管理员自定义模板分类（UI_GUIDELINES §4.1：多条编辑表单使用规范右侧抽屉） */
 export function CategoryManagerDialog({
   open,
   onOpenChange,
@@ -91,10 +84,7 @@ export function CategoryManagerDialog({
   }
 
   const add = () => {
-    setDrafts((prev) => [
-      ...prev,
-      { key: `new_${++seq}`, name: '' },
-    ])
+    setDrafts((prev) => [...prev, { key: `new_${++seq}`, name: '' }])
   }
 
   const save = async () => {
@@ -129,6 +119,7 @@ export function CategoryManagerDialog({
         },
       )
       updateCategoriesCache(res.items)
+      void toastSuccess(t('common.save'))
       onOpenChange(false)
       onSaved?.()
     } catch (e) {
@@ -139,91 +130,15 @@ export function CategoryManagerDialog({
   }
 
   return (
-    <Dialog
+    <Drawer
       open={open}
-      onOpenChange={(v) => {
-        if (!busy) onOpenChange(v)
-      }}
-    >
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t('tpl.cat.title')}</DialogTitle>
-          <DialogDescription>{t('tpl.cat.desc')}</DialogDescription>
-        </DialogHeader>
-
-        <ScrollArea className="max-h-[55vh] pr-3">
-          <div className="space-y-2 py-1">
-            {drafts.map((item, idx) => {
-              const isOther = item.code === 'other'
-              return (
-                <div key={item.key} className="flex items-center gap-1.5">
-                  <Input
-                    value={item.name}
-                    maxLength={30}
-                    disabled={busy}
-                    placeholder={t('tpl.cat.placeholder')}
-                    onChange={(e) => updateName(idx, e.target.value)}
-                    className="flex-1"
-                  />
-                  {isOther ? (
-                    <Badge variant="secondary" className="shrink-0">
-                      {t('tpl.cat.fallbackBadge')}
-                    </Badge>
-                  ) : null}
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 shrink-0"
-                    disabled={busy || idx === 0}
-                    aria-label={t('tpl.cat.moveUp')}
-                    onClick={() => move(idx, -1)}
-                  >
-                    <ArrowUp className="size-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 shrink-0"
-                    disabled={busy || idx === drafts.length - 1}
-                    aria-label={t('tpl.cat.moveDown')}
-                    onClick={() => move(idx, 1)}
-                  >
-                    <ArrowDown className="size-4" />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 shrink-0 text-destructive hover:text-destructive disabled:opacity-30"
-                    disabled={busy || isOther}
-                    aria-label={t('tpl.cat.delete')}
-                    onClick={() => remove(idx)}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              )
-            })}
-          </div>
-        </ScrollArea>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="w-fit"
-          disabled={busy || drafts.length >= 50}
-          onClick={add}
-        >
-          <Plus className="size-4" />
-          {t('tpl.cat.add')}
-        </Button>
-
-        {error ? <ErrorBar message={error} /> : null}
-
-        <DialogFooter>
+      onOpenChange={onOpenChange}
+      title={t('tpl.cat.title')}
+      description={t('tpl.cat.desc')}
+      sizeClassName="md:max-w-[500px]"
+      preventClose={busy}
+      footer={
+        <>
           <Button
             type="button"
             variant="outline"
@@ -236,8 +151,80 @@ export function CategoryManagerDialog({
             {busy ? <Loader2 className="size-4 animate-spin" /> : null}
             {t('common.save')}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <div className="space-y-3">
+        {error ? <ErrorBar message={error} /> : null}
+
+        <div className="space-y-2">
+          {drafts.map((item, idx) => {
+            const isOther = item.code === 'other'
+            return (
+              <div key={item.key} className="flex items-center gap-1.5">
+                <Input
+                  value={item.name}
+                  maxLength={30}
+                  disabled={busy}
+                  placeholder={t('tpl.cat.placeholder')}
+                  onChange={(e) => updateName(idx, e.target.value)}
+                  className="flex-1"
+                />
+                {isOther ? (
+                  <Badge variant="secondary" className="shrink-0">
+                    {t('tpl.cat.fallbackBadge')}
+                  </Badge>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  disabled={busy || idx === 0}
+                  aria-label={t('tpl.cat.moveUp')}
+                  onClick={() => move(idx, -1)}
+                >
+                  <ArrowUp className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0"
+                  disabled={busy || idx === drafts.length - 1}
+                  aria-label={t('tpl.cat.moveDown')}
+                  onClick={() => move(idx, 1)}
+                >
+                  <ArrowDown className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0 text-danger-text hover:bg-danger-soft hover:text-danger-text disabled:opacity-30"
+                  disabled={busy || isOther}
+                  aria-label={t('tpl.cat.delete')}
+                  onClick={() => remove(idx)}
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            )
+          })}
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          disabled={busy || drafts.length >= 50}
+          onClick={add}
+        >
+          <Plus className="size-4" />
+          {t('tpl.cat.add')}
+        </Button>
+      </div>
+    </Drawer>
   )
 }

@@ -1,11 +1,9 @@
 /**
- * 胶囊、安全区跟随 DooTask：写成根元素上的 CSS 变量，样式里按变量对齐（没有胶囊时不写，走 styles.css 的默认值）。
- * - --capsule-top / --capsule-height：顶栏、抽屉标题行和胶囊同一条中线
- * - --capsule-inset：右侧让出胶囊再留 12
- * - --safe-area-top / --safe-area-bottom：上下安全区
- * - --overlay-top：弹窗、下拉从这以下开始，不被刘海和胶囊挡住（胶囊下边和顶部安全区取大的）
- * - 宽屏开着抽屉时把胶囊移到抽屉标题行（--drawer-capsule-*），关掉最后一个抽屉移回来
- * SDK 依赖 window，由调用方动态 import 后传进来。
+ * 宿主胶囊、安全区与抽屉动态胶囊联动（严格遵循 UI_GUIDELINES §3.1–3.3）：
+ * - 实测最上层可见抽屉头内容区中线，驱动 setCapsulePosition({ top, right: 20 })；
+ * - 维护 openDrawers / drawerActive / restoringCapsule / moveSeq 防抖动锁；
+ * - 背景 Header 定位变量冻结期间，二级浮层避让边界（capsuleBottom / --overlay-top）按实际胶囊 Rect 独立更新；
+ * - 无胶囊时彻底 removeProperty 清除全部 --capsule-* 变量。
  */
 import type * as DooTools from '@dootask/tools'
 
@@ -13,121 +11,316 @@ type Tools = typeof DooTools
 type Rect = Awaited<ReturnType<Tools['getCapsuleRect']>>
 type SafeArea = Awaited<ReturnType<Tools['getSafeArea']>>
 
-/** 内容和胶囊之间留的距离 */
-const GAP = 12
-/** 宽屏抽屉标题行离上、离右的距离：胶囊移到这里，和抽屉标题同一条中线、右边和抽屉内容对齐 */
-const DRAWER_TOP = 20
-const DRAWER_RIGHT = 24
+const CAPSULE_GAP = 12
+const DRAWER_TOP = 16
+const DRAWER_RIGHT = 20
+const DRAWER_HEADER_SELECTOR =
+  '[class*="-drawer-header"], [data-slot="drawer-header"], [data-slot="sheet-header"]'
+
 const CAPSULE_VARS = [
   '--capsule-top',
-  '--capsule-height',
   '--capsule-right',
+  '--capsule-width',
+  '--capsule-height',
   '--capsule-inset',
   '--drawer-capsule-top',
   '--drawer-capsule-inset',
-]
+] as const
 
 let tools: Tools | null = null
 let wideQuery: MediaQueryList | null = null
-let supported = false
+let canMoveCapsule = false
 let safeTop = 0
 let safeBottom = 0
-/** 胶囊下边离页面顶部的距离，没有胶囊时为 0 */
 let capsuleBottom = 0
 let capsuleWidth = 0
-/** 打开着的抽屉数 */
-let drawers = 0
-/** 胶囊正待在移过去的位置；DooTask 换打开方式、转屏时会自己作废，这时收到的别的位置就是默认位置 */
-let moved: { top: number; right: number } | null = null
+let capsuleHeight = 30
+let openDrawers = 0
+let movedPosition: { top: number; right: number } | null = null
+let drawerActive = false
+let restoringCapsule = false
+let moveSeq = 0
+let observedHeader: HTMLElement | null = null
+let headerResizeObserver: ResizeObserver | null = null
+let headerMutationObserver: MutationObserver | null = null
+let syncRaf = 0
 
-const rootStyle = () => document.documentElement.style
-
-const overlayTop = () => Math.max(safeTop, capsuleBottom)
-
-/** Radix 下拉、弹出层的碰撞边距（只能给数值，读不了 CSS 变量）：上面让开刘海和胶囊，下面让开 Home 条 */
-export function overlayCollisionPadding() {
-  return { top: overlayTop(), bottom: safeBottom, left: 8, right: 8 }
+function rootStyle(): CSSStyleDeclaration {
+  return document.documentElement.style
 }
 
-/** 宽屏开着抽屉时胶囊移到抽屉标题行，否则回默认位置；DooTask 不支持移胶囊时抽屉和别的页面一样用默认位置 */
-function syncCapsule() {
-  if (!tools || !supported || !capsuleWidth) return
+function overlayTop(): number {
+  return Math.max(safeTop, capsuleBottom)
+}
+
+function syncOverlayTop(): void {
+  rootStyle().setProperty('--overlay-top', `${overlayTop()}px`)
+}
+
+/** Radix Select / Popover / DropdownMenu 碰撞避让边界（含 +8px 余量） */
+export function overlayCollisionPadding(): {
+  top: number
+  bottom: number
+  left: number
+  right: number
+} {
+  return {
+    top: overlayTop() + 8,
+    bottom: safeBottom + 8,
+    left: 8,
+    right: 8,
+  }
+}
+
+function findActiveDrawerHeader(): HTMLElement | null {
+  const nodes = document.querySelectorAll<HTMLElement>(DRAWER_HEADER_SELECTOR)
+  let fallbackEl: HTMLElement | null = null
+  for (let i = nodes.length - 1; i >= 0; i -= 1) {
+    const el = nodes[i]
+    const rect = el.getBoundingClientRect()
+    if (rect.height <= 0 || rect.width <= 0) continue
+    if (!el.closest('[data-state="closed"]')) return el
+    fallbackEl ??= el
+  }
+  return fallbackEl
+}
+
+function measureDrawerCapsuleTop(allowFallback: boolean): number | null {
+  const fallback = safeTop + DRAWER_TOP
+  const header = findActiveDrawerHeader()
+  if (!header) return allowFallback ? fallback : null
+  const rect = header.getBoundingClientRect()
+  if (rect.height <= 0) return allowFallback ? fallback : null
+  const cs = window.getComputedStyle(header)
+  const padTop = parseFloat(cs.paddingTop) || 0
+  const padBottom = parseFloat(cs.paddingBottom) || 0
+  const borderTop = parseFloat(cs.borderTopWidth) || 0
+  const borderBottom = parseFloat(cs.borderBottomWidth) || 0
+  const contentHeight = Math.max(
+    0,
+    rect.height - padTop - padBottom - borderTop - borderBottom,
+  )
+  const capH = capsuleHeight > 0 ? capsuleHeight : 30
+  const top = Math.round(
+    rect.top + borderTop + padTop + (contentHeight - capH) / 2,
+  )
+  return Math.max(safeTop + 8, top)
+}
+
+function scheduleDrawerCapsuleSync(): void {
+  if (syncRaf) return
+  syncRaf = window.requestAnimationFrame(() => {
+    syncRaf = 0
+    syncDrawerCapsule(true)
+  })
+}
+
+function stopObservingDrawerHeader(): void {
+  if (syncRaf) {
+    window.cancelAnimationFrame(syncRaf)
+    syncRaf = 0
+  }
+  headerResizeObserver?.disconnect()
+  headerResizeObserver = null
+  headerMutationObserver?.disconnect()
+  headerMutationObserver = null
+  observedHeader = null
+}
+
+function ensureObservingDrawerHeader(): void {
+  if (openDrawers <= 0 || !wideQuery?.matches) {
+    stopObservingDrawerHeader()
+    return
+  }
+  const activeHeader = findActiveDrawerHeader()
+  if (activeHeader !== observedHeader) {
+    headerResizeObserver?.disconnect()
+    observedHeader = activeHeader
+    if (activeHeader && typeof ResizeObserver !== 'undefined') {
+      headerResizeObserver = new ResizeObserver(scheduleDrawerCapsuleSync)
+      headerResizeObserver.observe(activeHeader)
+    }
+  }
+  if (!headerMutationObserver && typeof MutationObserver !== 'undefined') {
+    headerMutationObserver = new MutationObserver(scheduleDrawerCapsuleSync)
+    headerMutationObserver.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-state', 'class'],
+    })
+  }
+}
+
+function applyActiveOverlayRect(rect: Rect): void {
+  const width = Math.max(0, Number(rect.width) || 0)
+  const height = Math.max(0, Number(rect.height) || 0)
+  const top = Math.max(0, Number(rect.top) || 0)
+  if (height > 0) capsuleHeight = height
+  if (width > 0) {
+    capsuleWidth = width
+    capsuleBottom = top + height
+  } else {
+    capsuleBottom = 0
+  }
+  syncOverlayTop()
+}
+
+function syncDrawerCapsule(allowFallback = true): void {
+  const wantActive = openDrawers > 0 && Boolean(wideQuery?.matches)
+  if (!wantActive) {
+    stopObservingDrawerHeader()
+  } else {
+    ensureObservingDrawerHeader()
+  }
+  if (!tools || !canMoveCapsule || !capsuleWidth) {
+    drawerActive = false
+    return
+  }
   const style = rootStyle()
   const drawerTop = safeTop + DRAWER_TOP
   style.setProperty('--drawer-capsule-top', `${drawerTop}px`)
   style.setProperty(
     '--drawer-capsule-inset',
-    `${DRAWER_RIGHT + capsuleWidth + GAP}px`,
+    `${DRAWER_RIGHT + capsuleWidth + CAPSULE_GAP}px`,
   )
-  const want =
-    drawers > 0 && wideQuery?.matches
-      ? { top: drawerTop, right: DRAWER_RIGHT }
-      : null
-  if (want?.top === moved?.top && want?.right === moved?.right) return
-  moved = want
-  tools.setCapsulePosition(want).catch(() => {})
-}
 
-/** 页面顶栏的变量只跟默认位置，抽屉移走胶囊时不变，抽屉后面的页面不会跳 */
-function applyCapsule(rect: Rect) {
-  if (moved && rect.top === moved.top && rect.right === moved.right) return
-  moved = null
-  capsuleWidth = rect.width
-  capsuleBottom = rect.width ? rect.top + rect.height : 0
-  const style = rootStyle()
-  style.setProperty('--overlay-top', `${overlayTop()}px`)
-  if (!rect.width) {
-    CAPSULE_VARS.forEach((name) => style.removeProperty(name))
+  if (wantActive) {
+    const wasRestoring = restoringCapsule
+    drawerActive = true
+    restoringCapsule = false
+    if (wasRestoring) moveSeq += 1
+    const measuredTop = measureDrawerCapsuleTop(allowFallback)
+    if (measuredTop === null) return
+    const want = { top: measuredTop, right: DRAWER_RIGHT }
+    if (
+      movedPosition &&
+      want.top === movedPosition.top &&
+      want.right === movedPosition.right
+    ) {
+      return
+    }
+    movedPosition = want
+    const seq = ++moveSeq
+    tools
+      .setCapsulePosition(want)
+      .then((rect) => {
+        if (seq !== moveSeq) return
+        if (rect && typeof rect === 'object') {
+          applyActiveOverlayRect(rect)
+        }
+      })
+      .catch(() => {})
     return
   }
-  style.setProperty('--capsule-top', `${rect.top}px`)
-  style.setProperty('--capsule-height', `${rect.height}px`)
-  style.setProperty('--capsule-right', `${rect.right}px`)
-  style.setProperty('--capsule-inset', `${rect.right + rect.width + GAP}px`)
-  syncCapsule()
+
+  if (drawerActive || movedPosition) {
+    drawerActive = false
+    movedPosition = null
+    restoringCapsule = true
+    const seq = ++moveSeq
+    tools
+      .setCapsulePosition(null)
+      .then((rect) => {
+        if (seq !== moveSeq) return
+        restoringCapsule = false
+        if (rect && typeof rect === 'object') {
+          applyCapsule(rect)
+        }
+      })
+      .catch(() => {
+        if (seq === moveSeq) restoringCapsule = false
+      })
+  }
 }
 
-function applySafeArea(area: SafeArea) {
-  safeTop = area.top
-  safeBottom = area.bottom
-  rootStyle().setProperty('--safe-area-top', `${area.top}px`)
-  rootStyle().setProperty('--safe-area-bottom', `${area.bottom}px`)
-  rootStyle().setProperty('--overlay-top', `${overlayTop()}px`)
-  syncCapsule()
+function applyCapsule(rect: Rect): void {
+  const width = Math.max(0, Number(rect.width) || 0)
+  const height = Math.max(0, Number(rect.height) || 0)
+  if (height > 0) capsuleHeight = height
+  if (drawerActive || restoringCapsule) {
+    applyActiveOverlayRect(rect)
+    return
+  }
+  const top = Math.max(0, Number(rect.top) || 0)
+  const right = Math.max(0, Number(rect.right) || 0)
+
+  capsuleWidth = width
+  capsuleBottom = width > 0 ? top + height : 0
+  const style = rootStyle()
+
+  if (width > 0) {
+    style.setProperty('--capsule-top', `${top}px`)
+    style.setProperty('--capsule-right', `${right}px`)
+    style.setProperty('--capsule-width', `${width}px`)
+    style.setProperty('--capsule-height', `${height}px`)
+    style.setProperty('--capsule-inset', `${right + width + CAPSULE_GAP}px`)
+    syncDrawerCapsule()
+  } else {
+    for (const key of CAPSULE_VARS) {
+      style.removeProperty(key)
+    }
+  }
+  syncOverlayTop()
 }
 
-/** 连上 DooTask 后调用：取一次胶囊、安全区并跟随变化；返回取消函数 */
+function applySafeArea(area: SafeArea): void {
+  safeTop = Math.max(0, Number(area.top) || 0)
+  safeBottom = Math.max(0, Number(area.bottom) || 0)
+  const style = rootStyle()
+  style.setProperty('--safe-top', `${safeTop}px`)
+  style.setProperty('--safe-bottom', `${safeBottom}px`)
+  style.setProperty('--safe-area-top', `${safeTop}px`)
+  style.setProperty('--safe-area-bottom', `${safeBottom}px`)
+  syncOverlayTop()
+  syncDrawerCapsule()
+}
+
 export async function connectHostLayout(sdk: Tools): Promise<() => void> {
   tools = sdk
   wideQuery = window.matchMedia('(min-width: 768px)')
+  const handleWideChange = () => syncDrawerCapsule(true)
   const offs = [
     sdk.onSafeAreaChange(applySafeArea),
     sdk.onCapsuleChange(applyCapsule),
   ]
-  wideQuery.addEventListener('change', syncCapsule)
-  const [area, rect, canMove] = await Promise.all([
-    sdk.getSafeArea(),
-    sdk.getCapsuleRect(),
-    sdk.isSupported('setCapsulePosition'),
+  wideQuery.addEventListener('change', handleWideChange)
+
+  const [area, rect, moveSupported] = await Promise.all([
+    sdk.getSafeArea().catch(() => ({ top: 0, bottom: 0 })),
+    sdk
+      .getCapsuleRect()
+      .catch(() => ({ top: 0, right: 0, width: 0, height: 0 })),
+    sdk.isSupported('setCapsulePosition').catch(() => false),
   ])
-  supported = canMove
+  canMoveCapsule = moveSupported
   applySafeArea(area)
   applyCapsule(rect)
+
   return () => {
-    offs.forEach((off) => off())
-    wideQuery?.removeEventListener('change', syncCapsule)
+    stopObservingDrawerHeader()
+    for (const off of offs) off()
+    wideQuery?.removeEventListener('change', handleWideChange)
+    if (drawerActive || movedPosition) {
+      drawerActive = false
+      movedPosition = null
+      restoringCapsule = false
+      moveSeq += 1
+      sdk.setCapsulePosition(null).catch(() => {})
+    }
+    tools = null
   }
 }
 
-/** 抽屉打开时调用，返回关闭时调用的函数：宽屏把胶囊移到抽屉标题行，最后一个抽屉关掉时移回来 */
 export function holdDrawerCapsule(): () => void {
-  drawers++
-  syncCapsule()
+  openDrawers += 1
+  syncDrawerCapsule(false)
+  scheduleDrawerCapsuleSync()
   let released = false
   return () => {
     if (released) return
     released = true
-    drawers--
-    syncCapsule()
+    openDrawers = Math.max(0, openDrawers - 1)
+    syncDrawerCapsule(true)
   }
 }

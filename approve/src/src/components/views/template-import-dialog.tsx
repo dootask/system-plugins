@@ -1,22 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Check, Loader2 } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
-import { confirmAction } from '#/lib/dootask'
+import { confirmAction, toastSuccess } from '#/lib/dootask'
 import { cn } from '#/lib/utils'
 import { useT } from '#/lib/i18n/context'
 import { categoryDisplayName, groupOf } from '#/lib/categories'
 import { useCategories } from '#/lib/use-categories'
 import { Badge } from '#/components/ui/badge'
 import { Button } from '#/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#/components/ui/dialog'
-import { ScrollArea } from '#/components/ui/scroll-area'
+import { Drawer } from '#/components/ui/drawer'
+import { TemplateIconBadge } from '#/components/ui/template-icon'
 import { Bone, ErrorBar, Loading } from '#/components/ui/misc'
 
 interface PresetItem {
@@ -27,11 +20,7 @@ interface PresetItem {
   exists: boolean
 }
 
-/**
- * 预设模板批量导入弹窗（仅新建模板页用）。
- * 多选预设 → 「导入」直接批量建模板（不写入当前编辑器表单）；含同名时先二次确认。
- * 导入成功回调 onImported 由调用方处理（跳回模板列表）。
- */
+/** 预设模板批量导入右侧抽屉 */
 export function TemplateImportDialog({
   open,
   onOpenChange,
@@ -73,7 +62,6 @@ export function TemplateImportDialog({
       return next
     })
 
-  // 整组全选/全不选：组内全部已选 → 取消该组；否则补齐该组。
   const toggleGroup = (keys: Array<string>, allSelected: boolean) =>
     setSelected((prev) => {
       const next = new Set(prev)
@@ -84,7 +72,6 @@ export function TemplateImportDialog({
       return next
     })
 
-  // 按分组归类（沿用动态分类顺序），去掉空组。
   const groups = useMemo(() => {
     const knownCodes = new Set(categories.map((c) => c.code))
     return categories
@@ -111,6 +98,7 @@ export function TemplateImportDialog({
     setError(null)
     try {
       await api('/admin/presets', { method: 'POST', json: { keys } })
+      void toastSuccess(t('designer.import.submit'))
       onOpenChange(false)
       onImported()
     } catch (e) {
@@ -121,98 +109,15 @@ export function TemplateImportDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t('designer.import.title')}</DialogTitle>
-          <DialogDescription>{t('designer.import.desc')}</DialogDescription>
-        </DialogHeader>
-
-        {loading ? (
-          <Loading className="space-y-1.5">
-            <Bone className="mb-3 h-4 w-16" />
-            {Array.from({ length: 5 }, (_, i) => (
-              <Bone key={i} className="h-9 rounded-lg" />
-            ))}
-          </Loading>
-        ) : items.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            {t('designer.import.empty')}
-          </p>
-        ) : (
-          <ScrollArea className="max-h-[55vh] pr-3">
-            <div className="space-y-4">
-              {groups.map((g) => {
-                const allSelected = g.items.every((it) => selected.has(it.key))
-                return (
-                  <div key={g.code} className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {g.label}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          toggleGroup(
-                            g.items.map((it) => it.key),
-                            allSelected,
-                          )
-                        }
-                        className="text-xs font-medium text-link hover:underline"
-                      >
-                        {allSelected
-                          ? t('designer.import.deselectAll')
-                          : t('designer.import.selectAll')}
-                      </button>
-                    </div>
-                    {g.items.map((item) => {
-                      const checked = selected.has(item.key)
-                      return (
-                        <button
-                          key={item.key}
-                          type="button"
-                          onClick={() => toggle(item.key)}
-                          className={cn(
-                            'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm transition-colors',
-                            checked
-                              ? 'bg-primary-soft'
-                              : 'bg-fill hover:bg-fill-hover',
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'flex size-4 shrink-0 items-center justify-center rounded border',
-                              checked
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : 'border-fill-strong bg-surface',
-                            )}
-                          >
-                            {checked ? <Check className="size-3" /> : null}
-                          </span>
-                          <span className="text-base leading-none">
-                            {item.icon || '📄'}
-                          </span>
-                          <span className="flex-1 font-medium">
-                            {item.name}
-                          </span>
-                          {item.exists ? (
-                            <Badge variant="secondary" className="shrink-0">
-                              {t('designer.import.exists')}
-                            </Badge>
-                          ) : null}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )
-              })}
-            </div>
-          </ScrollArea>
-        )}
-
-        {error ? <ErrorBar message={error} /> : null}
-
-        <DialogFooter>
+    <Drawer
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('designer.import.title')}
+      description={t('designer.import.desc')}
+      sizeClassName="md:max-w-[520px]"
+      preventClose={busy}
+      footer={
+        <>
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
@@ -226,8 +131,96 @@ export function TemplateImportDialog({
               ? t('designer.import.submitCount', { count: selected.size })
               : t('designer.import.submit')}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        {error ? <ErrorBar message={error} /> : null}
+
+        {loading ? (
+          <Loading className="space-y-2">
+            <Bone className="mb-3 h-4 w-16" />
+            {Array.from({ length: 6 }, (_, i) => (
+              <Bone key={i} className="h-11 rounded-xl" />
+            ))}
+          </Loading>
+        ) : items.length === 0 ? (
+          <p className="py-10 text-center text-sm text-text-3">
+            {t('designer.import.empty')}
+          </p>
+        ) : (
+          <div className="space-y-5">
+            {groups.map((g) => {
+              const allSelected = g.items.every((it) => selected.has(it.key))
+              return (
+                <div key={g.code} className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-text-3">
+                      {g.label}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        toggleGroup(
+                          g.items.map((it) => it.key),
+                          allSelected,
+                        )
+                      }
+                      className="text-xs font-medium text-link hover:underline"
+                    >
+                      {allSelected
+                        ? t('designer.import.deselectAll')
+                        : t('designer.import.selectAll')}
+                    </button>
+                  </div>
+                  <div className="space-y-1.5">
+                    {g.items.map((item) => {
+                      const checked = selected.has(item.key)
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => toggle(item.key)}
+                          className={cn(
+                            'flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-sm transition-colors',
+                            checked
+                              ? 'bg-primary-soft'
+                              : 'bg-fill hover:bg-fill-hover',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'flex size-4 shrink-0 items-center justify-center rounded border',
+                              checked
+                                ? 'border-primary bg-primary text-primary-foreground'
+                                : 'border-fill-strong bg-block',
+                            )}
+                          >
+                            {checked ? <Check className="size-3" /> : null}
+                          </span>
+                          <TemplateIconBadge
+                            icon={item.icon}
+                            category={item.category}
+                            size="sm"
+                          />
+                          <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                            {item.name}
+                          </span>
+                          {item.exists ? (
+                            <Badge variant="secondary" className="shrink-0">
+                              {t('designer.import.exists')}
+                            </Badge>
+                          ) : null}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+    </Drawer>
   )
 }

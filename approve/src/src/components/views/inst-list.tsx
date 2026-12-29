@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from '@tanstack/react-router'
-import { ListFilter, Search, Trash2 } from 'lucide-react'
+import { ListFilter, RotateCcw, Search, Trash2 } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
-import { confirmAction } from '#/lib/dootask'
+import { confirmAction, toastSuccess } from '#/lib/dootask'
 import { cn } from '#/lib/utils'
 import { pillClass } from '#/components/ui/controls'
 import { useT } from '#/lib/i18n/context'
 import type { MsgKey } from '#/lib/i18n/messages'
 import { useActivate } from '#/components/keep-alive'
+import { useWorkbench } from '#/components/workbench-context'
 import { useUsers } from '#/lib/use-users'
 import { UserChip } from '#/components/ui/user-chip'
 import { Button } from '#/components/ui/button'
@@ -32,8 +32,8 @@ import { ListPager } from '#/components/ui/list-pager'
 import {
   EmptyState,
   ErrorBar,
-  TableSkeleton,
   StatusBadge,
+  TableSkeleton,
   formatTime,
 } from '#/components/ui/misc'
 import {
@@ -48,13 +48,6 @@ import type { DefSummary, InstSummary } from '#/lib/types'
 
 export type Box = 'todo' | 'done' | 'mine' | 'cc' | 'admin'
 
-const TITLE_KEY: Record<Box, MsgKey> = {
-  admin: 'adminInst.title',
-  todo: 'inst.title.todo',
-  done: 'inst.title.done',
-  mine: 'inst.title.mine',
-  cc: 'inst.title.cc',
-}
 const EMPTY_HINT_KEY: Record<Box, MsgKey> = {
   admin: 'adminInst.emptyHint',
   todo: 'inst.emptyHint.todo',
@@ -73,7 +66,6 @@ const STATUS_OPTIONS: Array<{ value: string; labelKey: MsgKey }> = [
   { value: 'voided', labelKey: 'adminInst.voided' },
 ]
 
-// 模板名映射跨视图共享一次拉取即可（列表项只回 def_id）。
 let defNameCache: Record<number, string> | null = null
 
 interface ListResp {
@@ -81,17 +73,13 @@ interface ListResp {
   total: number
 }
 
-/**
- * 宽屏表格固定列宽：骨架和真表格一样宽，数据回来列不变；标题列占剩下的。
- * 窄屏（< 768）换成卡片，表格最小宽度只在宽屏窄窗口时起作用，再窄就横向滚动
- */
 const TABLE_CLASS = 'table-fixed min-w-[736px]'
 const COL_CLASS = {
   template: 'w-40',
   status: 'w-24',
   initiator: 'w-40',
   submittedAt: 'w-40',
-  actions: 'w-20 text-right',
+  actions: 'w-24 text-right',
 }
 
 const isDeletableStatus = (status: string) =>
@@ -99,7 +87,7 @@ const isDeletableStatus = (status: string) =>
 
 export function InstListView({ box, active }: { box: Box; active: boolean }) {
   const t = useT()
-  const navigate = useNavigate()
+  const { openDetailDrawer, listRefreshTick, refreshCounts } = useWorkbench()
   const [items, setItems] = useState<Array<InstSummary>>([])
   const [total, setTotal] = useState(0)
   const [defNames, setDefNames] = useState<Record<number, string>>(
@@ -115,12 +103,10 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
   const [pageSize, setPageSize] = useState(20)
   const loadedOnce = useRef(false)
 
-  // 搜索词防抖。
   useEffect(() => {
     const timer = setTimeout(() => setDebKeyword(keyword), 300)
     return () => clearTimeout(timer)
   }, [keyword])
-  // 过滤条件变化回到第一页。
   useEffect(() => setPage(1), [debKeyword, status, pageSize])
 
   async function load() {
@@ -145,7 +131,6 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
     }
   }
 
-  // 拉取模板名（一次性，跨视图缓存）。
   useEffect(() => {
     if (defNameCache) return
     api<Array<DefSummary>>('/defs')
@@ -156,29 +141,23 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
         setDefNames(map)
       })
       .catch(() => {
-        /* 模板名解析失败时退化为「模板#id」 */
+        /* 退化为模板#id */
       })
   }, [])
 
-  // 激活时按当前分页/过滤加载；切回本视图后台刷新。
   useEffect(() => {
     if (!active) return
     loadedOnce.current = true
-    load()
+    void load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, page, pageSize, debKeyword, status])
+  }, [active, page, pageSize, debKeyword, status, listRefreshTick])
+
   useActivate(active, () => {
-    if (loadedOnce.current) load()
+    if (loadedOnce.current) void load()
   })
 
   const userOf = useUsers(items.map((r) => r.initiator_id))
-
-  const open = (id: number) =>
-    navigate({
-      to: '/insts/$id',
-      params: { id: String(id) },
-      search: { from: box === 'admin' ? '/admin/insts' : `/${box}` },
-    })
+  const hasFilters = Boolean(keyword.trim() || status)
 
   const removeInst = async (r: InstSummary) => {
     if (
@@ -190,7 +169,9 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
       return
     try {
       await api(`/admin/insts/${r.id}`, { method: 'DELETE' })
-      load()
+      void toastSuccess(t('common.delete'))
+      refreshCounts()
+      void load()
     } catch (e) {
       setError(e instanceof ApiError ? e.message : t('inst.loadFailed'))
     }
@@ -198,16 +179,11 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
 
   return (
     <div>
-      {/* 桌面端标题独占一行（移动端顶部标题栏已显示），让右上角留给胶囊 */}
-      <h1 className="page-head mb-4 text-lg font-semibold max-md:hidden">
-        {t(TITLE_KEY[box])}
-      </h1>
-
-      {/* 搜索 + 筛选（移动端用筛选图标弹出状态，桌面端保留下拉） */}
+      {/* 搜索 + 状态筛选（同排等高 32px，移动端收进筛选按钮） */}
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <div className="relative flex-1 sm:w-64 sm:flex-none">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-3" />
             <Input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
@@ -215,7 +191,6 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
               className="pl-8"
             />
           </div>
-          {/* 移动端状态筛选 */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -229,7 +204,7 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
               >
                 <ListFilter className="size-4" />
                 {status ? (
-                  <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" />
+                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
                 ) : null}
               </Button>
             </DropdownMenuTrigger>
@@ -250,8 +225,8 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-        {/* 桌面端状态筛选：胶囊按钮 */}
-        <div className="flex flex-wrap gap-2 max-sm:hidden">
+
+        <div className="flex flex-wrap items-center gap-1.5 max-sm:hidden">
           {[
             { value: '', labelKey: 'inst.allStatus' as MsgKey },
             ...STATUS_OPTIONS,
@@ -266,6 +241,22 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
             </button>
           ))}
         </div>
+
+        {hasFilters ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setKeyword('')
+              setStatus('')
+            }}
+            className="text-text-2 hover:text-foreground"
+          >
+            <RotateCcw className="size-3.5" />
+            {t('common.all')}
+          </Button>
+        ) : null}
       </div>
 
       {error ? <ErrorBar message={error} /> : null}
@@ -290,17 +281,17 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                 {
                   label: t('inst.col.initiator'),
                   className: COL_CLASS.initiator,
-                  bone: 'h-6 w-20 rounded-full',
+                  bone: 'h-5 w-20 rounded-full',
                 },
-                  {
-                    label: t('inst.col.submittedAt'),
-                    className: COL_CLASS.submittedAt,
-                    bone: 'h-3 w-28',
-                  },
-                  ...(box === 'admin'
-                    ? [{ className: COL_CLASS.actions, bone: 'ml-auto h-7 w-12' }]
-                    : []),
-                ]}
+                {
+                  label: t('inst.col.submittedAt'),
+                  className: COL_CLASS.submittedAt,
+                  bone: 'h-3 w-28',
+                },
+                ...(box === 'admin'
+                  ? [{ className: COL_CLASS.actions, bone: 'ml-auto h-7 w-12' }]
+                  : []),
+              ]}
             />
           </div>
           <CardListSkeleton />
@@ -336,12 +327,12 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                   <TableRow
                     key={r.id}
                     className="cursor-pointer"
-                    onClick={() => open(r.id)}
+                    onClick={() => openDetailDrawer(r.id)}
                   >
-                    <TableCell className="truncate font-medium">
+                    <TableCell className="truncate font-medium text-foreground">
                       {r.title}
                     </TableCell>
-                    <TableCell className="truncate text-muted-foreground">
+                    <TableCell className="truncate text-text-2">
                       {defNames[r.def_id] ??
                         t('inst.templateFallback', { id: r.def_id })}
                     </TableCell>
@@ -349,9 +340,9 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                       <StatusBadge status={r.status} />
                     </TableCell>
                     <TableCell>
-                      <UserChip user={userOf(r.initiator_id)} />
+                      <UserChip user={userOf(r.initiator_id)} size="xs" />
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">
+                    <TableCell className="text-xs text-text-3 tabular-nums">
                       {formatTime(r.created_at)}
                     </TableCell>
                     {box === 'admin' ? (
@@ -363,7 +354,7 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="text-destructive hover:text-destructive"
+                            className="text-danger-text hover:bg-danger-soft hover:text-danger-text"
                             onClick={() => removeInst(r)}
                           >
                             <Trash2 className="size-3.5" />
@@ -379,9 +370,9 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
           </div>
           <CardList>
             {items.map((r) => (
-              <ListCard key={r.id} onOpen={() => open(r.id)}>
+              <ListCard key={r.id} onOpen={() => openDetailDrawer(r.id)}>
                 <CardTitleRow>
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                     {r.title}
                   </span>
                   <StatusBadge status={r.status} />
@@ -397,18 +388,20 @@ export function InstListView({ box, active }: { box: Box; active: boolean }) {
                   ) : null}
                 </CardTitleRow>
                 <CardMetaRow>
-                  {/* 已提交的发起人都是自己，不显示 */}
                   {box === 'mine' ? null : (
                     <UserChip
                       user={userOf(r.initiator_id)}
-                      className="min-w-0 max-w-[40%] text-text-2"
+                      size="xs"
+                      className="max-w-[44%] text-text-2"
                     />
                   )}
-                  <span className="min-w-0 flex-1 truncate">
+                  <span className="min-w-0 truncate">
                     {defNames[r.def_id] ??
                       t('inst.templateFallback', { id: r.def_id })}
                   </span>
-                  <span className="shrink-0">{formatTime(r.created_at)}</span>
+                  <span className="ml-auto shrink-0 tabular-nums">
+                    {formatTime(r.created_at)}
+                  </span>
                 </CardMetaRow>
               </ListCard>
             ))}

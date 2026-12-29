@@ -17,7 +17,6 @@ import { useT } from '#/lib/i18n/context'
 
 const PAGE_SIZES = [10, 20, 50]
 
-/** 计算页码窗口（含省略号）。 */
 function pageWindow(page: number, total: number): Array<number | 'gap'> {
   if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1)
   const out: Array<number | 'gap'> = [1]
@@ -30,9 +29,6 @@ function pageWindow(page: number, total: number): Array<number | 'gap'> {
   return out
 }
 
-/**
- * 列表底部：左侧总数量；右侧每页数量 + 分页。总页数 ≤ 1 时隐藏右侧。
- */
 export function ListPager({
   total,
   page,
@@ -50,16 +46,16 @@ export function ListPager({
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   return (
     <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-      <span className="text-sm text-muted-foreground">
+      <span className="text-xs text-text-3 tabular-nums">
         {t('ui.pager.total', { n: total })}
       </span>
       {totalPages > 1 ? (
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <Select
             value={String(pageSize)}
             onValueChange={(v) => onPageSizeChange(Number(v))}
           >
-            <SelectTrigger className="h-9 w-[104px]">
+            <SelectTrigger className="w-[100px]">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -77,7 +73,7 @@ export function ListPager({
                   href="#"
                   aria-label={t('ui.pager.prev')}
                   aria-disabled={page <= 1}
-                  className={page <= 1 ? 'pointer-events-none opacity-50' : ''}
+                  className={page <= 1 ? 'pointer-events-none opacity-40' : ''}
                   onClick={(e) => {
                     e.preventDefault()
                     if (page > 1) onPageChange(page - 1)
@@ -96,6 +92,7 @@ export function ListPager({
                     <PaginationLink
                       href="#"
                       isActive={p === page}
+                      className="tabular-nums"
                       onClick={(e) => {
                         e.preventDefault()
                         onPageChange(p)
@@ -112,7 +109,7 @@ export function ListPager({
                   aria-label={t('ui.pager.next')}
                   aria-disabled={page >= totalPages}
                   className={
-                    page >= totalPages ? 'pointer-events-none opacity-50' : ''
+                    page >= totalPages ? 'pointer-events-none opacity-40' : ''
                   }
                   onClick={(e) => {
                     e.preventDefault()

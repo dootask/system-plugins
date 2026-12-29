@@ -9,7 +9,7 @@ function initial(nickname: string): string {
   return s ? s.slice(0, 1) : '?'
 }
 
-/** card=true 时整块可点，打开 DooTask 用户卡片（不冒泡，避免触发外层行点击） */
+/** card=true 时整块可点，打开用户资料卡片（不冒泡，避免触发外层行点击） */
 function cardProps(user: UserLite, card?: boolean) {
   if (!card) return null
   return {
@@ -22,7 +22,7 @@ function cardProps(user: UserLite, card?: boolean) {
 }
 
 const CARD_CLASS =
-  'cursor-pointer rounded-md outline-none hover:opacity-80 focus-visible:ring-[3px] focus-visible:ring-ring/50'
+  'cursor-pointer rounded-md outline-none hover:opacity-80 focus-visible:ring-2 focus-visible:ring-ring/50'
 
 /** 单独头像（带昵称首字回退）。 */
 export function UserAvatar({
@@ -32,7 +32,7 @@ export function UserAvatar({
   card,
 }: {
   user: UserLite
-  size?: 'default' | 'sm' | 'lg'
+  size?: 'xs' | 'sm' | 'default' | 'lg'
   className?: string
   card?: boolean
 }) {
@@ -60,13 +60,13 @@ export function UserAvatar({
 /** 头像 + 昵称的内联展示（参与人/时间线/列表发起人通用）。 */
 export function UserChip({
   user,
-  size = 'sm',
+  size = 'xs',
   className,
   nameClassName,
   card,
 }: {
   user: UserLite
-  size?: 'default' | 'sm' | 'lg'
+  size?: 'xs' | 'sm' | 'default' | 'lg'
   className?: string
   nameClassName?: string
   card?: boolean
@@ -80,7 +80,7 @@ export function UserChip({
   const props = cardProps(user, card)
   if (!props)
     return (
-      <span className={cn('inline-flex items-center gap-1.5', className)}>
+      <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
         {content}
       </span>
     )

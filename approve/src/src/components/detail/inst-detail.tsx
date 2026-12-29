@@ -1,15 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from '@tanstack/react-router'
-import { AlertCircle, Check, ImagePlus, Loader2, Trash2, X } from 'lucide-react'
+import {
+  AlertCircle,
+  Check,
+  ImagePlus,
+  Loader2,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { cn } from '#/lib/utils'
 import { api, ApiError, uploadFile } from '#/lib/api'
 import {
   confirmAction,
   openUserCard,
   previewImage,
+  toastSuccess,
+  useBeforeCloseGuard,
   warnMessage,
 } from '#/lib/dootask'
+import { useFrozenSnapshot } from '#/lib/use-animated-presence'
 import { useT } from '#/lib/i18n/context'
 import type { MsgKey } from '#/lib/i18n/messages'
 import { FormRenderer } from '#/components/form/FormRenderer'
@@ -20,6 +30,7 @@ import { useDraft } from '#/lib/draft'
 import { dropBlankRows, fitFormValue, validateForm } from '#/lib/form'
 import { UserAvatar, UserChip } from '#/components/ui/user-chip'
 import { Button } from '#/components/ui/button'
+import { Drawer } from '#/components/ui/drawer'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { Textarea } from '#/components/ui/textarea'
@@ -27,9 +38,9 @@ import { Badge } from '#/components/ui/badge'
 import { Alert, AlertDescription } from '#/components/ui/alert'
 import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card'
 import {
+  Bone,
   DraftNotice,
   ErrorBar,
-  Bone,
   FormSkeleton,
   Loading,
   StatusBadge,
@@ -67,12 +78,11 @@ const EVENT_LABEL: Partial<Record<string, MsgKey>> = {
   void: 'adminInst.voidEvent',
 }
 
-// 参与人处理状态标签 + 配色（不同状态用不同颜色区分）。
 const ACTION_META: Partial<Record<string, { labelKey: MsgKey; cls: string }>> =
   {
     voided: {
       labelKey: 'adminInst.voided',
-      cls: 'bg-muted text-muted-foreground',
+      cls: 'bg-fill text-text-2',
     },
     pending: {
       labelKey: 'detail.action.pending',
@@ -92,16 +102,15 @@ const ACTION_META: Partial<Record<string, { labelKey: MsgKey; cls: string }>> =
     },
     transferred: {
       labelKey: 'detail.action.transferred',
-      cls: 'bg-muted text-muted-foreground',
+      cls: 'bg-fill text-text-2',
     },
     withdrawn: {
       labelKey: 'detail.action.withdrawn',
-      cls: 'bg-muted text-muted-foreground',
+      cls: 'bg-fill text-text-2',
     },
-    // 节点已收口（被拒/退回/整单终态）后，未表态的会签/依次审批人显示「未处理」而非「待处理」。
     skipped: {
       labelKey: 'detail.action.skipped',
-      cls: 'bg-muted text-muted-foreground',
+      cls: 'bg-fill text-text-2',
     },
   }
 
@@ -109,17 +118,16 @@ function ActionBadge({ action }: { action: string }) {
   const t = useT()
   const meta = ACTION_META[action]
   const label = meta ? t(meta.labelKey) : action
-  const cls = meta?.cls ?? 'bg-muted text-muted-foreground'
+  const cls = meta?.cls ?? 'bg-fill text-text-2'
   return <Badge className={cn('border-transparent', cls)}>{label}</Badge>
 }
 
-// 审批方式标签。
 const MODE_LABEL: Partial<Record<string, MsgKey>> = {
   or: 'detail.mode.or',
   cosign: 'detail.mode.cosign',
   sequence: 'detail.mode.sequence',
 }
-// 结束节点按实例运行态显示结果。
+
 const END_NOTE: Partial<Record<number, MsgKey>> = {
   0: 'detail.end.returned',
   1: 'detail.end.running',
@@ -129,38 +137,45 @@ const END_NOTE: Partial<Record<number, MsgKey>> = {
   5: 'adminInst.voided',
 }
 
-export function InstDetailView({
+function useInstDetailState({
   instId,
-  backTo,
+  active,
+  onChanged,
+  onDeleted,
 }: {
-  instId: number
-  backTo?: string
+  instId: number | null
+  active: boolean
+  onChanged?: () => void
+  onDeleted?: () => void
 }) {
   const t = useT()
-  const navigate = useNavigate()
   const [data, setData] = useState<InstDetailData | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // 操作区状态。
   const [comment, setComment] = useState('')
   const [images, setImages] = useState<Array<FileValue>>([])
   const [busy, setBusy] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  // 退回或撤回后发起人改表单/标题续提交。
   const [editTitle, setEditTitle] = useState('')
   const [editValue, setEditValue] = useState<Record<string, unknown>>({})
   const [editErrors, setEditErrors] = useState<FormErrors>({})
 
-  // 草稿：审批意见和图片；退回/撤回后改的表单与标题
-  useDraft(`comment:${instId}`, { comment, images }, EMPTY_COMMENT, (saved) => {
-    setComment(saved.comment)
-    setImages(saved.images)
-  })
+  useDraft(
+    active && instId ? `comment:${instId}` : null,
+    { comment, images },
+    EMPTY_COMMENT,
+    (saved) => {
+      setComment(saved.comment)
+      setImages(saved.images)
+    },
+  )
+
   const resubmitting =
     !!data?.is_initiator &&
     (data.inst.state === STATE_RETURNED || data.inst.state === STATE_WITHDRAWN)
+
   const editPristine = useMemo(
     () => ({
       title: data?.inst.title ?? '',
@@ -173,7 +188,7 @@ export function InstDetailView({
     [editTitle, editValue],
   )
   const editDraft = useDraft(
-    resubmitting ? `resubmit:${instId}` : null,
+    active && instId && resubmitting ? `resubmit:${instId}` : null,
     editDraftValue,
     editPristine,
     (saved) => {
@@ -195,26 +210,60 @@ export function InstDetailView({
     },
   )
 
-  async function load() {
-    try {
-      const d = await api<InstDetailData>(`/insts/${instId}`)
-      setData(d)
-      setEditTitle(d.inst.title)
-      setEditValue(d.form_data)
-      setEditErrors({})
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : t('detail.loadFailed'))
-    } finally {
-      setLoading(false)
-    }
-  }
+  const dirty = useMemo(() => {
+    if (!active || !data || busy) return false
+    const commentDirty = comment.trim().length > 0 || images.length > 0
+    const resubmitDirty =
+      resubmitting &&
+      (editTitle !== editPristine.title ||
+        JSON.stringify(editValue) !== JSON.stringify(editPristine.value))
+    return commentDirty || resubmitDirty
+  }, [
+    active,
+    data,
+    busy,
+    comment,
+    images,
+    resubmitting,
+    editTitle,
+    editValue,
+    editPristine,
+  ])
+
+  useBeforeCloseGuard(dirty)
+
+  const load = useCallback(
+    async (silent = false) => {
+      if (!instId) return
+      if (!silent) {
+        setLoading(true)
+        setError(null)
+        setActionError(null)
+      }
+      try {
+        const d = await api<InstDetailData>(`/insts/${instId}`)
+        setData(d)
+        setEditTitle(d.inst.title)
+        setEditValue(d.form_data)
+        setEditErrors({})
+      } catch (e) {
+        setError(e instanceof ApiError ? e.message : t('detail.loadFailed'))
+      } finally {
+        if (!silent) setLoading(false)
+      }
+    },
+    [instId, t],
+  )
 
   useEffect(() => {
-    load()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [instId])
+    if (!active || !instId) return
+    setComment('')
+    setImages([])
+    setActionError(null)
+    setData((prev) => (prev?.inst.id === instId ? prev : null))
+    void load(false)
+  }, [active, instId, load])
 
-  // 收集所有出现过的用户 id 供昵称解析（含流程进度中尚未到达节点的审批人/抄送人）。
   const userIds = data
     ? [
         data.inst.initiator_id,
@@ -225,51 +274,12 @@ export function InstDetailView({
     : []
   const userOf = useUsers(userIds)
 
-  if (loading)
-    return (
-      <Loading className="space-y-6">
-        <SubPageBreadcrumb
-          parent={backTo}
-          current={t('detail.title', { id: instId })}
-        />
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <Bone className="h-7 w-48" />
-          <Bone className="h-[22px] w-14 rounded-full" />
-          <Bone className="h-4 w-44" />
-        </div>
-        <Section title={t('detail.section.form')}>
-          <FormSkeleton fields={3} />
-        </Section>
-        <Section title={t('detail.section.action')}>
-          <Bone className="h-16 w-full" />
-          <div className="mt-3 flex gap-2">
-            <Bone className="h-8 w-16" />
-            <Bone className="h-8 w-16" />
-          </div>
-        </Section>
-      </Loading>
-    )
-  if (error || !data)
-    return (
-      <div className="space-y-4">
-        <SubPageBreadcrumb
-          parent={backTo}
-          current={t('detail.title', { id: instId })}
-        />
-        <ErrorBar message={error ?? t('detail.notFound')} />
-      </div>
-    )
-
-  const { inst, can_act, is_initiator } = data
-  const activeTaskId = data.active_task?.id ?? null
-  // 撤回：发起人 + 审批中 + 当前节点尚无人审过（pending==total）。
+  const activeTaskId = data?.active_task?.id ?? null
   const canWithdraw =
-    is_initiator &&
-    inst.state === STATE_RUNNING &&
+    !!data?.is_initiator &&
+    data.inst.state === STATE_RUNNING &&
     !!data.active_task &&
     data.active_task.pending_count === data.active_task.total_approvers
-  // 退回待修改：发起人 + state=0。
-  const canResubmit = resubmitting
 
   async function runAct(
     action: string,
@@ -290,7 +300,10 @@ export function InstDetailView({
       })
       setComment('')
       setImages([])
-      await load()
+      await load(true)
+      onChanged?.()
+      const labelKey = EVENT_LABEL[action]
+      if (labelKey) void toastSuccess(t(labelKey))
     } catch (e) {
       setActionError(
         e instanceof ApiError ? e.message : t('detail.error.action'),
@@ -322,7 +335,9 @@ export function InstDetailView({
       })
       setComment('')
       setImages([])
-      await load()
+      await load(true)
+      onChanged?.()
+      void toastSuccess(t('detail.event.withdraw'))
     } catch (e) {
       setActionError(
         e instanceof ApiError ? e.message : t('detail.error.withdraw'),
@@ -345,7 +360,7 @@ export function InstDetailView({
   }
 
   async function resubmit(): Promise<void> {
-    if (!data) return
+    if (!data || !instId) return
     const { valid, errors: errs } = validateForm(
       data.form_schema,
       editValue,
@@ -367,7 +382,9 @@ export function InstDetailView({
         },
       })
       editDraft.discard()
-      await load()
+      await load(true)
+      onChanged?.()
+      void toastSuccess(t('detail.act.resubmit'))
     } catch (e) {
       setActionError(
         e instanceof ApiError ? e.message : t('detail.error.resubmit'),
@@ -378,6 +395,7 @@ export function InstDetailView({
   }
 
   async function postComment(): Promise<void> {
+    if (!instId) return
     const text = comment.trim()
     if (!text && images.length === 0) {
       await warnMessage(t('detail.error.commentEmpty'))
@@ -395,7 +413,9 @@ export function InstDetailView({
       })
       setComment('')
       setImages([])
-      await load()
+      await load(true)
+      onChanged?.()
+      void toastSuccess(t('detail.event.comment'))
     } catch (e) {
       setActionError(
         e instanceof ApiError ? e.message : t('detail.error.comment'),
@@ -406,9 +426,10 @@ export function InstDetailView({
   }
 
   async function deleteApproval() {
+    if (!data || !instId) return
     if (
       !(await confirmAction(
-        t('adminInst.deleteConfirm', { title: inst.title }),
+        t('adminInst.deleteConfirm', { title: data.inst.title }),
         t('adminInst.delete'),
       ))
     )
@@ -417,7 +438,8 @@ export function InstDetailView({
     setActionError(null)
     try {
       await api(`/admin/insts/${instId}`, { method: 'DELETE' })
-      navigate({ to: (backTo || '/admin/insts') as '/admin/insts' })
+      void toastSuccess(t('common.delete'))
+      onDeleted?.()
     } catch (e) {
       setActionError(
         e instanceof ApiError ? e.message : t('detail.error.action'),
@@ -426,194 +448,513 @@ export function InstDetailView({
     }
   }
 
-  return (
-    <div className="space-y-6">
-      <SubPageBreadcrumb
-        parent={backTo}
-        current={t('detail.title', { id: instId })}
-      />
+  return {
+    data,
+    loading,
+    error,
+    comment,
+    setComment,
+    images,
+    setImages,
+    busy,
+    actionError,
+    editTitle,
+    setEditTitle,
+    editValue,
+    setEditValue,
+    editErrors,
+    setEditErrors,
+    editDraft,
+    userOf,
+    canWithdraw,
+    canResubmit: resubmitting,
+    load,
+    runAct,
+    withdraw,
+    transfer,
+    addsign,
+    resubmit,
+    postComment,
+    deleteApproval,
+  }
+}
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h1 className="text-lg font-semibold">{inst.title}</h1>
+/** 动作按钮组（抽屉吸底栏与独立详情页共用） */
+function ActionButtons({
+  state,
+  instId,
+  onVoided,
+}: {
+  state: ReturnType<typeof useInstDetailState>
+  instId: number
+  onVoided: () => Promise<void>
+}) {
+  const t = useT()
+  const { data, busy } = state
+  if (!data) return null
+  const { inst, can_act } = data
+
+  return (
+    <>
+      {data.can_void ? (
+        <VoidApproval
+          instId={instId}
+          title={inst.title}
+          status={inst.status}
+          onVoided={onVoided}
+        />
+      ) : null}
+      {data.can_delete ? (
+        <Button
+          variant="destructive"
+          onClick={state.deleteApproval}
+          disabled={busy}
+        >
+          <Trash2 className="size-4" />
+          {t('adminInst.delete')}
+        </Button>
+      ) : null}
+      {can_act ? (
+        <>
+          <Button
+            variant="outline"
+            onClick={state.transfer}
+            disabled={busy}
+          >
+            {t('detail.act.transfer')}
+          </Button>
+          <Button variant="outline" onClick={state.addsign} disabled={busy}>
+            {t('detail.act.addsign')}
+          </Button>
+          <Button
+            variant="outline"
+            onClick={async () => {
+              if (
+                await confirmAction(
+                  t('detail.confirm.return'),
+                  t('detail.confirm.returnTitle'),
+                )
+              ) {
+                await state.runAct('return', { returnTo: 'initiator' })
+              }
+            }}
+            disabled={busy}
+          >
+            {t('detail.act.return')}
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={async () => {
+              if (
+                await confirmAction(
+                  t('detail.confirm.reject'),
+                  t('detail.confirm.rejectTitle'),
+                )
+              ) {
+                await state.runAct('reject')
+              }
+            }}
+            disabled={busy}
+          >
+            {t('detail.act.reject')}
+          </Button>
+          <Button
+            onClick={() => state.runAct('approve')}
+            disabled={busy}
+          >
+            {t('detail.act.approve')}
+          </Button>
+        </>
+      ) : null}
+      {state.canWithdraw ? (
+        <Button variant="outline" onClick={state.withdraw} disabled={busy}>
+          {t('detail.act.withdraw')}
+        </Button>
+      ) : null}
+      {state.canResubmit ? (
+        <Button onClick={state.resubmit} disabled={busy}>
+          {t('detail.act.resubmit')}
+        </Button>
+      ) : null}
+      <Button
+        variant="secondary"
+        onClick={state.postComment}
+        disabled={busy}
+      >
+        {t('detail.act.commentOnly')}
+      </Button>
+    </>
+  )
+}
+
+/**
+ * 审批详情右侧抽屉（UI_GUIDELINES §4.1–4.3）：
+ * - 单一 --block 表面，分区用轻分隔线平铺，严禁抽屉内套卡片；
+ * - 吸底操作栏固定展示审批主操作，退场冻结内容防闪烁。
+ */
+export function InstDetailDrawer({
+  instId,
+  open,
+  onOpenChange,
+  onChanged,
+  onDeleted,
+}: {
+  instId: number | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onChanged?: () => void
+  onDeleted?: () => void
+}) {
+  const t = useT()
+  const displayInstId = useFrozenSnapshot(instId, open)
+  const state = useInstDetailState({
+    instId: displayInstId,
+    active: open,
+    onChanged,
+    onDeleted,
+  })
+  const { data } = state
+
+  const handleVoided = async () => {
+    await state.load(true)
+    onChanged?.()
+  }
+
+  return (
+    <Drawer
+      open={open}
+      onOpenChange={onOpenChange}
+      sizeClassName="md:max-w-[680px]"
+      preventClose={state.busy}
+      title={
+        data
+          ? data.inst.title
+          : displayInstId
+            ? t('detail.title', { id: displayInstId })
+            : t('page.title.detail')
+      }
+      headerBadge={data ? <StatusBadge status={data.inst.status} /> : undefined}
+      description={
+        data ? (
+          <span className="inline-flex items-center gap-2">
+            <UserChip
+              user={state.userOf(data.inst.initiator_id)}
+              size="xs"
+              card
+            />
+            <span>{formatTime(data.inst.created_at)}</span>
+          </span>
+        ) : undefined
+      }
+      footer={
+        data && displayInstId ? (
+          <ActionButtons
+            state={state}
+            instId={displayInstId}
+            onVoided={handleVoided}
+          />
+        ) : undefined
+      }
+    >
+      {state.loading && !data ? (
+        <Loading className="space-y-6">
+          <FormSkeleton fields={4} />
+          <div className="space-y-3 border-t border-separator pt-5">
+            <Bone className="h-4 w-20" />
+            <Bone className="h-16 w-full rounded-xl" />
+          </div>
+        </Loading>
+      ) : state.error || !data ? (
+        <ErrorBar message={state.error ?? t('detail.notFound')} />
+      ) : (
+        <div className="divide-y divide-separator">
+          {/* 表单区（单表面直接平铺，禁套卡） */}
+          <DrawerSection title={t('detail.section.form')} first>
+            {state.canResubmit ? (
+              <div className="space-y-4">
+                <Alert className="rounded-xl bg-warning-soft text-warning-text [&>svg]:text-warning-text">
+                  <AlertCircle />
+                  <AlertDescription className="text-warning-text">
+                    {data.inst.state === STATE_WITHDRAWN
+                      ? t('detail.withdrawnHint')
+                      : t('detail.returnedHint')}
+                  </AlertDescription>
+                </Alert>
+                {state.editDraft.restored ? (
+                  <DraftNotice
+                    onClear={() => {
+                      state.setEditTitle(data.inst.title)
+                      state.setEditValue(data.form_data)
+                      state.setEditErrors({})
+                    }}
+                  />
+                ) : null}
+                <div className="space-y-1.5">
+                  <Label htmlFor="drawer-resubmit-title">
+                    {t('startForm.titleLabel')}
+                  </Label>
+                  <Input
+                    id="drawer-resubmit-title"
+                    value={state.editTitle}
+                    maxLength={200}
+                    onChange={(e) => state.setEditTitle(e.target.value)}
+                    placeholder={t('startForm.titlePlaceholder')}
+                    disabled={state.busy}
+                  />
+                </div>
+                <FormRenderer
+                  schema={data.form_schema}
+                  value={state.editValue}
+                  onChange={state.setEditValue}
+                  errors={state.editErrors}
+                />
+              </div>
+            ) : (
+              <FormRenderer
+                schema={data.form_schema}
+                value={data.form_data}
+                readOnly
+              />
+            )}
+          </DrawerSection>
+
+          {/* 流程进度 */}
+          {data.flow.length > 0 ? (
+            <DrawerSection title={t('detail.section.progress')}>
+              <FlowProgress data={data} userOf={state.userOf} />
+            </DrawerSection>
+          ) : null}
+
+          {/* 审批意见 / 评论输入（操作按钮吸底在 Footer） */}
+          <DrawerSection title={t('detail.section.action')}>
+            {state.actionError ? <ErrorBar message={state.actionError} /> : null}
+            <Textarea
+              value={state.comment}
+              onChange={(e) => state.setComment(e.target.value)}
+              placeholder={t('detail.commentPlaceholder')}
+              rows={2}
+            />
+            <CommentImageInput
+              images={state.images}
+              onChange={state.setImages}
+              disabled={state.busy}
+            />
+            {!data.can_act &&
+            !state.canWithdraw &&
+            !state.canResubmit &&
+            !data.can_void &&
+            !data.can_delete ? (
+              <p className="mt-2 text-xs text-text-3">{t('detail.noAction')}</p>
+            ) : null}
+          </DrawerSection>
+
+          {/* 时间线 */}
+          <DrawerSection title={t('detail.section.timeline')}>
+            <Timeline events={data.events} userOf={state.userOf} />
+          </DrawerSection>
+        </div>
+      )}
+    </Drawer>
+  )
+}
+
+function DrawerSection({
+  title,
+  first,
+  children,
+}: {
+  title: string
+  first?: boolean
+  children: ReactNode
+}) {
+  return (
+    <section className={cn(first ? 'pb-5' : 'py-5')}>
+      <h3 className="mb-3 text-xs font-semibold tracking-wide text-text-3">
+        {title}
+      </h3>
+      {children}
+    </section>
+  )
+}
+
+/**
+ * 独立路由详情页（兼容消息卡片直达 /details?id= 与 /insts/$id）。
+ */
+export function InstDetailView({
+  instId,
+  backTo,
+  standalone = false,
+}: {
+  instId: number
+  backTo?: string
+  standalone?: boolean
+}) {
+  const t = useT()
+  const navigate = useNavigate()
+  const state = useInstDetailState({
+    instId,
+    active: true,
+    onDeleted: () => {
+      void navigate({ to: (backTo || '/admin/insts') as '/admin/insts' })
+    },
+  })
+  const { data } = state
+
+  if (state.loading && !data) {
+    return (
+      <Loading className="space-y-4">
+        {!standalone ? (
+          <SubPageBreadcrumb
+            parent={backTo}
+            current={t('detail.title', { id: instId })}
+          />
+        ) : null}
+        <div className="flex flex-wrap items-center gap-3">
+          <Bone className="h-7 w-48" />
+          <Bone className="h-[22px] w-14 rounded-full" />
+        </div>
+        <Section title={t('detail.section.form')}>
+          <FormSkeleton fields={3} />
+        </Section>
+      </Loading>
+    )
+  }
+
+  if (state.error || !data) {
+    return (
+      <div className="space-y-4">
+        {!standalone ? (
+          <SubPageBreadcrumb
+            parent={backTo}
+            current={t('detail.title', { id: instId })}
+          />
+        ) : null}
+        <ErrorBar message={state.error ?? t('detail.notFound')} />
+      </div>
+    )
+  }
+
+  const { inst } = data
+
+  return (
+    <div className="space-y-4">
+      {!standalone ? (
+        <SubPageBreadcrumb
+          parent={backTo}
+          current={t('detail.title', { id: instId })}
+        />
+      ) : null}
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl bg-block px-5 py-4">
+        <h2 className="text-base font-semibold text-foreground">{inst.title}</h2>
         <StatusBadge status={inst.status} />
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <UserChip user={userOf(inst.initiator_id)} card />·
-          {formatTime(inst.created_at)}
-        </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-3">
+          <UserChip user={state.userOf(inst.initiator_id)} size="xs" card />
+          <span>{formatTime(inst.created_at)}</span>
+        </div>
       </div>
 
-      {/* 表单 */}
-      <Section title={t('detail.section.form')}>
-        {canResubmit ? (
-          <div className="space-y-4">
-            <Alert className="bg-warning-soft text-warning-text [&>svg]:text-warning-text">
-              <AlertCircle />
-              <AlertDescription className="text-warning-text">
-                {inst.state === STATE_WITHDRAWN
-                  ? t('detail.withdrawnHint')
-                  : t('detail.returnedHint')}
-              </AlertDescription>
-            </Alert>
-            {editDraft.restored ? (
-              <DraftNotice
-                onClear={() => {
-                  setEditTitle(data.inst.title)
-                  setEditValue(data.form_data)
-                  setEditErrors({})
-                }}
+      <div className="grid gap-4 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-7">
+          <Section title={t('detail.section.form')}>
+            {state.canResubmit ? (
+              <div className="space-y-4">
+                <Alert className="rounded-xl bg-warning-soft text-warning-text [&>svg]:text-warning-text">
+                  <AlertCircle />
+                  <AlertDescription className="text-warning-text">
+                    {inst.state === STATE_WITHDRAWN
+                      ? t('detail.withdrawnHint')
+                      : t('detail.returnedHint')}
+                  </AlertDescription>
+                </Alert>
+                {state.editDraft.restored ? (
+                  <DraftNotice
+                    onClear={() => {
+                      state.setEditTitle(data.inst.title)
+                      state.setEditValue(data.form_data)
+                      state.setEditErrors({})
+                    }}
+                  />
+                ) : null}
+                <div className="space-y-1.5">
+                  <Label htmlFor="resubmit-approval-title">
+                    {t('startForm.titleLabel')}
+                  </Label>
+                  <Input
+                    id="resubmit-approval-title"
+                    value={state.editTitle}
+                    maxLength={200}
+                    onChange={(e) => state.setEditTitle(e.target.value)}
+                    placeholder={t('startForm.titlePlaceholder')}
+                    disabled={state.busy}
+                  />
+                </div>
+                <FormRenderer
+                  schema={data.form_schema}
+                  value={state.editValue}
+                  onChange={state.setEditValue}
+                  errors={state.editErrors}
+                />
+              </div>
+            ) : (
+              <FormRenderer
+                schema={data.form_schema}
+                value={data.form_data}
+                readOnly
               />
-            ) : null}
-            <div className="space-y-1.5">
-              <Label htmlFor="resubmit-approval-title">
-                {t('startForm.titleLabel')}
-              </Label>
-              <Input
-                id="resubmit-approval-title"
-                value={editTitle}
-                maxLength={200}
-                onChange={(e) => setEditTitle(e.target.value)}
-                placeholder={t('startForm.titlePlaceholder')}
-                disabled={busy}
+            )}
+          </Section>
+
+          <Section title={t('detail.section.action')}>
+            {state.actionError ? <ErrorBar message={state.actionError} /> : null}
+            <Textarea
+              value={state.comment}
+              onChange={(e) => state.setComment(e.target.value)}
+              placeholder={t('detail.commentPlaceholder')}
+              rows={2}
+            />
+            <CommentImageInput
+              images={state.images}
+              onChange={state.setImages}
+              disabled={state.busy}
+            />
+            <div className="mt-3 flex flex-wrap gap-2">
+              <ActionButtons
+                state={state}
+                instId={instId}
+                onVoided={() => state.load(true)}
               />
             </div>
-            <FormRenderer
-              schema={data.form_schema}
-              value={editValue}
-              onChange={setEditValue}
-              errors={editErrors}
-            />
-          </div>
-        ) : (
-          <FormRenderer
-            schema={data.form_schema}
-            value={data.form_data}
-            readOnly
-          />
-        )}
-      </Section>
-
-      {/* 流程进度 */}
-      {data.flow.length > 0 && (
-        <Section title={t('detail.section.progress')}>
-          <FlowProgress data={data} userOf={userOf} />
-        </Section>
-      )}
-
-      {/* 操作区 + 评论 */}
-      <Section title={t('detail.section.action')}>
-        {actionError ? <ErrorBar message={actionError} /> : null}
-        <Textarea
-          value={comment}
-          onChange={(e) => setComment(e.target.value)}
-          placeholder={t('detail.commentPlaceholder')}
-          rows={2}
-        />
-        <CommentImageInput
-          images={images}
-          onChange={setImages}
-          disabled={busy}
-        />
-        <div className="mt-3 flex flex-wrap gap-2">
-          {data.can_void ? (
-            <VoidApproval
-              instId={instId}
-              title={inst.title}
-              status={inst.status}
-              onVoided={load}
-            />
-          ) : null}
-          {data.can_delete ? (
-            <Button
-              variant="destructive"
-              onClick={deleteApproval}
-              disabled={busy}
-            >
-              <Trash2 className="size-4" />
-              {t('adminInst.delete')}
-            </Button>
-          ) : null}
-          {can_act ? (
-            <>
-              <Button onClick={() => runAct('approve')} disabled={busy}>
-                {t('detail.act.approve')}
-              </Button>
-              <Button
-                variant="destructive"
-                onClick={async () => {
-                  if (
-                    await confirmAction(
-                      t('detail.confirm.reject'),
-                      t('detail.confirm.rejectTitle'),
-                    )
-                  )
-                    runAct('reject')
-                }}
-                disabled={busy}
-              >
-                {t('detail.act.reject')}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={async () => {
-                  if (
-                    await confirmAction(
-                      t('detail.confirm.return'),
-                      t('detail.confirm.returnTitle'),
-                    )
-                  )
-                    runAct('return', { returnTo: 'initiator' })
-                }}
-                disabled={busy}
-              >
-                {t('detail.act.return')}
-              </Button>
-              <Button variant="outline" onClick={transfer} disabled={busy}>
-                {t('detail.act.transfer')}
-              </Button>
-              <Button variant="outline" onClick={addsign} disabled={busy}>
-                {t('detail.act.addsign')}
-              </Button>
-            </>
-          ) : null}
-          {canWithdraw ? (
-            <Button variant="outline" onClick={withdraw} disabled={busy}>
-              {t('detail.act.withdraw')}
-            </Button>
-          ) : null}
-          {canResubmit ? (
-            <Button onClick={resubmit} disabled={busy}>
-              {t('detail.act.resubmit')}
-            </Button>
-          ) : null}
-          <Button variant="secondary" onClick={postComment} disabled={busy}>
-            {t('detail.act.commentOnly')}
-          </Button>
+            {!data.can_act &&
+            !state.canWithdraw &&
+            !state.canResubmit &&
+            !data.can_void &&
+            !data.can_delete ? (
+              <p className="mt-2 text-xs text-text-3">{t('detail.noAction')}</p>
+            ) : null}
+          </Section>
         </div>
-        {!can_act &&
-        !canWithdraw &&
-        !canResubmit &&
-        !data.can_void &&
-        !data.can_delete ? (
-          <p className="mt-2 text-xs text-muted-foreground">
-            {t('detail.noAction')}
-          </p>
-        ) : null}
-      </Section>
 
-      {/* 时间线 */}
-      <Section title={t('detail.section.timeline')}>
-        <Timeline events={data.events} userOf={userOf} />
-      </Section>
+        <div className="space-y-4 lg:col-span-5">
+          {data.flow.length > 0 ? (
+            <Section title={t('detail.section.progress')}>
+              <FlowProgress data={data} userOf={state.userOf} />
+            </Section>
+          ) : null}
+          <Section title={t('detail.section.timeline')}>
+            <Timeline events={data.events} userOf={state.userOf} />
+          </Section>
+        </div>
+      </div>
     </div>
   )
 }
 
-// 详情页区块：shadcn Card + 统一小标题。
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <Card className="gap-4">
       <CardHeader>
-        <CardTitle className="text-sm font-medium text-text-3">
+        <CardTitle className="text-xs font-semibold tracking-wide text-text-3">
           {title}
         </CardTitle>
       </CardHeader>
@@ -640,7 +981,6 @@ function StepDot({ status }: { status: StepStatus }) {
       </span>
     )
   if (status === 'active')
-    // 进行中：蓝色实心点（与已完成/已拒绝同径，连线才贴合不留缝）+ 向外扩散的波纹环。
     return (
       <span className="relative flex size-5 shrink-0 items-center justify-center">
         <span className="absolute inline-flex size-full animate-ping rounded-full bg-info opacity-60" />
@@ -655,7 +995,6 @@ interface StepPerson {
   action: string
   role?: string
   comment?: string | null
-  /** 仅展示用户、不显示动作徽标（发起人/抄送人）。 */
   plain?: boolean
 }
 interface FlowStep {
@@ -667,7 +1006,6 @@ interface FlowStep {
   people: Array<StepPerson>
 }
 
-/** 流程进度：按 node_sequence 渲染竖向步骤条（含未到节点），每节点显示审批人与状态。 */
 function FlowProgress({
   data,
   userOf,
@@ -679,12 +1017,11 @@ function FlowProgress({
   const { flow, cur_node_seq_idx, actors, tasks, inst } = data
   const instClosed =
     inst.state === 2 || inst.state === 3 || inst.state === 4 || inst.state === 5
-  // 同一节点可能因「退回→重新提交」多轮重开（多条 proc_task）；进度只取最新一轮，
-  // 否则历史轮次的参与人会与当前轮叠加，呈现重复 + 过期状态。
   const latestTaskAt = (i: number) => {
     let latest: (typeof tasks)[number] | undefined
-    for (const t of tasks)
-      if (t.node_seq_idx === i && (!latest || t.id > latest.id)) latest = t
+    for (const tk of tasks) {
+      if (tk.node_seq_idx === i && (!latest || tk.id > latest.id)) latest = tk
+    }
     return latest
   }
   const isBeforeReach = (i: number) =>
@@ -708,7 +1045,6 @@ function FlowProgress({
     if (i === cur_node_seq_idx && inst.state === STATE_RUNNING) return 'active'
     return 'future'
   }
-  // 节点已收口（最新任务已结束 / 整单终态）后，剩余 pending 的会签人显示「未处理」。
   const nodeClosed = (i: number) =>
     !isBeforeReach(i) && (latestTaskAt(i)?.is_finished === 1 || instClosed)
 
@@ -736,13 +1072,11 @@ function FlowProgress({
       })
       return
     }
-    // approver（含自审自动通过 isSystem）
     const reached = actorsAt(i)
     const closed = nodeClosed(i)
     const people: Array<StepPerson> = reached.length
       ? reached.map((a) => ({
           uid: a.userid,
-          // 节点已收口仍 pending = 没轮到表态就结束了 → 未处理（而非待处理）。
           action: a.action === 'pending' && closed ? 'skipped' : a.action,
           role: a.role,
           comment: a.comment,
@@ -778,7 +1112,7 @@ function FlowProgress({
       {steps.map((step, idx) => (
         <li key={step.key} className="relative flex gap-3 pb-5 last:pb-0">
           {idx < steps.length - 1 ? (
-            <span className="absolute left-2.5 top-5 h-[calc(100%-0.5rem)] w-px -translate-x-1/2 bg-fill-strong" />
+            <span className="absolute top-5 left-2.5 h-[calc(100%-0.5rem)] w-px -translate-x-1/2 bg-fill-strong" />
           ) : null}
           <StepDot status={step.status} />
           <div className="-mt-0.5 min-w-0 flex-1">
@@ -790,19 +1124,17 @@ function FlowProgress({
                 </Badge>
               ) : null}
               {step.note ? (
-                <span className="text-xs text-muted-foreground">
-                  {step.note}
-                </span>
+                <span className="text-xs text-text-3">{step.note}</span>
               ) : null}
             </div>
             {step.people.length > 0 ? (
-              <ul className="mt-1.5 space-y-1">
+              <ul className="mt-1.5 space-y-1.5">
                 {step.people.map((p, j) => (
                   <li
                     key={`${p.uid}-${j}`}
-                    className="flex flex-wrap items-center gap-2 text-sm"
+                    className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
                   >
-                    <UserChip user={userOf(p.uid)} card />
+                    <UserChip user={userOf(p.uid)} size="xs" card />
                     {p.role === 'addsign' ? (
                       <Badge variant="outline" className="text-xs">
                         {t('detail.act.addsign')}
@@ -810,9 +1142,7 @@ function FlowProgress({
                     ) : null}
                     {p.plain ? null : <ActionBadge action={p.action} />}
                     {p.comment ? (
-                      <span className="text-xs text-muted-foreground">
-                        · {p.comment}
-                      </span>
+                      <span className="text-xs text-text-3">{p.comment}</span>
                     ) : null}
                   </li>
                 ))}
@@ -834,12 +1164,7 @@ function Timeline({
 }) {
   const t = useT()
   if (events.length === 0)
-    return (
-      <p className="text-sm text-muted-foreground">
-        {t('detail.timeline.empty')}
-      </p>
-    )
-  // 最新的在最上面（事件本身按时间正序，这里倒序展示）。
+    return <p className="text-sm text-text-3">{t('detail.timeline.empty')}</p>
   return (
     <ol className="space-y-4">
       {[...events].reverse().map((e) => (
@@ -854,22 +1179,22 @@ function Timeline({
             <p className="text-sm">
               <button
                 type="button"
-                className="cursor-pointer rounded-sm font-medium outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                className="cursor-pointer rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
                 onClick={() => void openUserCard(e.actor_id)}
               >
                 {userOf(e.actor_id).nickname}
               </button>{' '}
-              <span className="text-muted-foreground">
+              <span className="text-text-2">
                 {((k) => (k ? t(k) : e.action))(EVENT_LABEL[e.action])}
               </span>
             </p>
             {e.remark ? (
-              <p className="text-sm text-muted-foreground">{e.remark}</p>
+              <p className="mt-0.5 text-sm text-text-2">{e.remark}</p>
             ) : null}
             {e.attachments && e.attachments.length > 0 ? (
               <CommentThumbs images={e.attachments} />
             ) : null}
-            <p className="text-xs text-muted-foreground">
+            <p className="mt-0.5 text-xs text-text-3">
               {formatTime(e.created_at)}
             </p>
           </div>
@@ -879,7 +1204,6 @@ function Timeline({
   )
 }
 
-/** 时间线里展示评论/意见附带的图片缩略图，点击用主程序图片预览查看（支持左右切换）。 */
 function CommentThumbs({ images }: { images: Array<CommentImage> }) {
   const list = images.filter((im) => im.url).map((im) => im.url)
   return (
@@ -892,7 +1216,7 @@ function CommentThumbs({ images }: { images: Array<CommentImage> }) {
             onClick={() =>
               previewImage(list, Math.max(0, list.indexOf(img.url)))
             }
-            className="img-checkerboard block size-20 overflow-hidden rounded-md"
+            className="img-checkerboard block size-20 overflow-hidden rounded-lg"
           >
             <img
               src={img.url}
@@ -914,7 +1238,6 @@ function CommentThumbs({ images }: { images: Array<CommentImage> }) {
   )
 }
 
-/** 评论/意见图片选择器：选取即上传到插件本地存储（回填 url），直接用 url 预览。 */
 function CommentImageInput({
   images,
   onChange,
@@ -960,13 +1283,13 @@ function CommentImageInput({
   }
 
   return (
-    <div className="mt-2 space-y-2">
+    <div className="mt-2.5 space-y-2">
       {images.length > 0 || uploading > 0 ? (
         <div className="flex flex-wrap gap-2">
           {images.map((img, i) => (
             <div
               key={`${img.url}-${i}`}
-              className="group img-checkerboard relative size-16 overflow-hidden rounded-md"
+              className="group img-checkerboard relative size-16 overflow-hidden rounded-lg"
             >
               <img
                 src={img.url}
@@ -982,7 +1305,7 @@ function CommentImageInput({
               <button
                 type="button"
                 onClick={() => remove(i)}
-                className="absolute right-0 top-0 hidden rounded-bl bg-black/60 p-0.5 text-white group-hover:block"
+                className="absolute top-0 right-0 rounded-bl bg-black/65 p-0.5 text-white opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100"
                 aria-label={t('detail.image.remove')}
               >
                 <X className="size-3" />
@@ -990,8 +1313,8 @@ function CommentImageInput({
             </div>
           ))}
           {uploading > 0 ? (
-            <div className="flex size-16 items-center justify-center rounded-md bg-fill">
-              <Loader2 className="size-4 animate-spin text-muted-foreground" />
+            <div className="flex size-16 items-center justify-center rounded-lg bg-fill">
+              <Loader2 className="size-4 animate-spin text-text-3" />
             </div>
           ) : null}
         </div>
@@ -999,8 +1322,9 @@ function CommentImageInput({
       {error ? (
         <p className="break-all text-xs text-destructive">{error}</p>
       ) : null}
-      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
-        <ImagePlus className="size-4" /> {t('detail.image.add')}
+      <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-text-2 transition-colors hover:text-foreground">
+        <ImagePlus className="size-4" />
+        <span>{t('detail.image.add')}</span>
         <input
           type="file"
           accept="image/*"

@@ -36,14 +36,6 @@ import type {
   FormSchema,
 } from '#/lib/form/types'
 
-// ────────────────────────────────────────────────────────────────────────
-// 动态表单渲染器：按 FormSchema 渲染各字段类型。
-// - value：受控表单值（key → 值）；onChange：整体回写新值对象。
-// - readOnly：详情页/审批卡片只读展示。
-// - errors：validateForm 产出的错误（key 同步，table 子字段用 `key[i].sub`）。
-// 附件（file）选取后即经 /api/uploads 上传到主程序，回填 fileId。
-// ────────────────────────────────────────────────────────────────────────
-
 export interface FormRendererProps {
   schema: FormSchema
   value: Record<string, unknown>
@@ -102,18 +94,21 @@ function FieldRow({
 }: FieldRowProps) {
   if (field.type === 'desc') {
     return (
-      <p className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
+      <p className="rounded-xl bg-fill px-3.5 py-2.5 text-sm text-text-2">
         {field.props?.text ?? field.label}
       </p>
     )
   }
   const err = errors[errorKey]
   return (
-    <div className="space-y-1.5">
-      <Label>
+    <div
+      className="min-w-0 space-y-1.5"
+      data-field-error={err ? 'true' : undefined}
+    >
+      <Label className="text-[13px] font-medium text-text-2">
         {field.label}
         {field.required ? (
-          <span className="ml-0.5 text-destructive">*</span>
+          <span className="ml-0.5 text-danger-text">*</span>
         ) : null}
       </Label>
       <FieldControl
@@ -124,13 +119,14 @@ function FieldRow({
         errors={errors}
         errorKey={errorKey}
       />
-      {field.hint ? (
-        <p className="text-xs text-muted-foreground">{field.hint}</p>
-      ) : null}
-      {err ? <p className="text-xs text-destructive">{err}</p> : null}
+      {field.hint ? <p className="text-xs text-text-3">{field.hint}</p> : null}
+      {err ? <p className="text-xs text-danger-text">{err}</p> : null}
     </div>
   )
 }
+
+// 仅当 options 真实包含空值项时映射哨兵；否则保留空串让 Radix SelectValue 原生显示 placeholder（UI_GUIDELINES §5.2）
+const SELECT_EMPTY_SENTINEL = '__empty_option__'
 
 function FieldControl({
   field,
@@ -168,7 +164,7 @@ function FieldControl({
       return (
         <div className="relative">
           {field.type === 'money' ? (
-            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+            <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-text-3">
               {field.props?.currency ?? '¥'}
             </span>
           ) : null}
@@ -214,32 +210,38 @@ function FieldControl({
       )
     case 'select': {
       const opts = field.options ?? []
-      const cur =
-        value === undefined || value === null || value === ''
-          ? SELECT_NONE
-          : String(value)
+      const hasEmptyOption = opts.some((o) => String(o.value) === '')
+      const rawVal =
+        value === undefined || value === null ? '' : String(value)
+      const safeVal =
+        rawVal === ''
+          ? hasEmptyOption
+            ? SELECT_EMPTY_SENTINEL
+            : ''
+          : rawVal
       return (
         <Select
-          value={cur}
+          value={safeVal}
           disabled={readOnly}
           onValueChange={(v) =>
-            onChange(v === SELECT_NONE ? '' : coerceOption(opts, v))
+            onChange(
+              v === SELECT_EMPTY_SENTINEL ? '' : coerceOption(opts, v),
+            )
           }
         >
-          <SelectTrigger
-            className={cn('w-full', cur === SELECT_NONE && 'text-text-4')}
-          >
+          <SelectTrigger className="w-full">
             <SelectValue placeholder={ph ?? t('form.select.placeholder')} />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value={SELECT_NONE}>
-              {ph ?? t('form.select.placeholder')}
-            </SelectItem>
-            {opts.map((o) => (
-              <SelectItem key={String(o.value)} value={String(o.value)}>
-                {o.label}
-              </SelectItem>
-            ))}
+            {opts.map((o) => {
+              const s = String(o.value)
+              const itemVal = s === '' ? SELECT_EMPTY_SENTINEL : s
+              return (
+                <SelectItem key={itemVal} value={itemVal}>
+                  {o.label}
+                </SelectItem>
+              )
+            })}
           </SelectContent>
         </Select>
       )
@@ -293,17 +295,12 @@ function FieldControl({
   }
 }
 
-// Radix Select 的 value 不能是空串，用哨兵代表「未选/请选择」。
-const SELECT_NONE = '__none__'
-
-/** 把 select 的 string 值还原成 option 原始类型（数字保数字）。 */
 function coerceOption(opts: Array<FieldOption>, raw: string): unknown {
   if (raw === '') return ''
   const hit = opts.find((o) => String(o.value) === raw)
   return hit ? hit.value : raw
 }
 
-// ───────────────────────── 多选 ─────────────────────────
 function MultiSelectField({
   options,
   value,
@@ -321,7 +318,7 @@ function MultiSelectField({
     onChange(has ? value.filter((x) => String(x) !== String(v)) : [...value, v])
   }
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       {options.map((o) => {
         const active = value.some((x) => String(x) === String(o.value))
         return (
@@ -340,7 +337,6 @@ function MultiSelectField({
   )
 }
 
-// ───────────────────────── 人员/部门 ─────────────────────────
 function UserField({
   value,
   multiple,
@@ -365,13 +361,14 @@ function UserField({
           <UserChip
             key={id}
             user={userOf(id)}
+            size="xs"
             card
             className="h-7 pr-1.5 text-sm pointer-coarse:h-9"
           />
         ) : (
           <PickedChip
             key={id}
-            icon={<UserAvatar user={userOf(id)} className="size-5" />}
+            icon={<UserAvatar user={userOf(id)} size="xs" />}
             label={userOf(id).nickname}
             onRemove={() => onChange(value.filter((x) => x !== id))}
           />
@@ -380,7 +377,7 @@ function UserField({
       {!readOnly ? (
         <PickButton label={t('form.user.pick')} onClick={open} />
       ) : value.length === 0 ? (
-        <span className="text-sm text-muted-foreground">—</span>
+        <span className="text-sm text-text-3">—</span>
       ) : null}
     </div>
   )
@@ -408,7 +405,7 @@ function DeptField({
         <PickedChip
           key={id}
           icon={
-            <span className="flex size-5 items-center justify-center rounded bg-primary-soft text-primary">
+            <span className="flex size-5 items-center justify-center rounded-full bg-primary-soft text-primary-text">
               <Building2 className="size-3" />
             </span>
           }
@@ -433,20 +430,18 @@ function DeptField({
           />
         </>
       ) : value.length === 0 ? (
-        <span className="text-sm text-muted-foreground">—</span>
+        <span className="text-sm text-text-3">—</span>
       ) : null}
     </div>
   )
 }
 
-/** 判断附件是否图片：优先看 mime，其次按扩展名兜底（兼容旧数据无 mime）。 */
 function isImageFile(f: FileValue): boolean {
   if (f.mime && f.mime.startsWith('image/')) return true
   const s = (f.name || f.url || '').toLowerCase().split('?')[0]
   return /\.(png|jpe?g|gif|webp|bmp|svg|avif)$/.test(s)
 }
 
-// ──────────── 附件（选取即上传到插件本地存储；图片显示缩略图、点击预览） ────────────
 function FileField({
   value,
   readOnly,
@@ -459,7 +454,6 @@ function FileField({
   const t = useT()
   const [uploading, setUploading] = React.useState(0)
   const [error, setError] = React.useState<string | null>(null)
-  // 用 ref 持有最新值，避免并发上传时基于过期闭包覆盖彼此结果。
   const valueRef = React.useRef(value)
   valueRef.current = value
 
@@ -490,13 +484,12 @@ function FileField({
 
   const imageFiles = value.filter(isImageFile)
   const previewList = imageFiles.map((f) => f.url)
-  // 仅一张图片且无其它附件时放大展示（最高 320px、最宽 100%）；否则用缩略图网格 + 文件行。
   const singleImage = value.length === 1 && imageFiles.length === 1
 
   return (
     <div className="space-y-2">
       {singleImage ? (
-        <div className="group img-checkerboard relative inline-block max-w-full overflow-hidden rounded-md">
+        <div className="group img-checkerboard relative inline-block max-w-full overflow-hidden rounded-lg">
           <img
             src={imageFiles[0].url}
             alt={imageFiles[0].name}
@@ -507,7 +500,7 @@ function FileField({
             <button
               type="button"
               onClick={() => onChange([])}
-              className="absolute right-0 top-0 hidden rounded-bl bg-black/60 p-0.5 text-white group-hover:block"
+              className="absolute top-0 right-0 rounded-bl bg-black/65 p-0.5 text-white opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100"
               aria-label={t('form.remove')}
             >
               <X className="size-3" />
@@ -522,7 +515,7 @@ function FileField({
                 isImageFile(f) ? (
                   <div
                     key={`${f.url}-${i}`}
-                    className="group img-checkerboard relative size-16 overflow-hidden rounded-md"
+                    className="group img-checkerboard relative size-16 overflow-hidden rounded-lg"
                   >
                     <img
                       src={f.url}
@@ -538,7 +531,7 @@ function FileField({
                         onClick={() =>
                           onChange(value.filter((_, j) => j !== i))
                         }
-                        className="absolute right-0 top-0 hidden rounded-bl bg-black/60 p-0.5 text-white group-hover:block"
+                        className="absolute top-0 right-0 rounded-bl bg-black/65 p-0.5 text-white opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100"
                         aria-label={t('form.remove')}
                       >
                         <X className="size-3" />
@@ -553,13 +546,13 @@ function FileField({
             isImageFile(f) ? null : (
               <div
                 key={`${f.url}-${i}`}
-                className="flex items-center justify-between rounded-md bg-fill px-3 py-1.5 text-sm"
+                className="flex items-center justify-between gap-2 rounded-lg bg-fill px-3 py-2 text-sm"
               >
                 <a
                   href={`${f.url}?download&name=${encodeURIComponent(f.name)}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="truncate text-foreground hover:underline"
+                  className="min-w-0 truncate text-foreground hover:underline"
                 >
                   {f.name}
                 </a>
@@ -567,7 +560,7 @@ function FileField({
                   <button
                     type="button"
                     onClick={() => onChange(value.filter((_, j) => j !== i))}
-                    className="text-muted-foreground hover:text-destructive"
+                    className="shrink-0 text-text-3 hover:text-danger-text"
                   >
                     <Trash2 className="size-4" />
                   </button>
@@ -578,7 +571,7 @@ function FileField({
         </>
       )}
       {error ? (
-        <p className="break-all text-xs text-destructive">{error}</p>
+        <p className="break-all text-xs text-danger-text">{error}</p>
       ) : null}
       {!readOnly ? (
         <Button asChild variant="outline" size="sm" className="cursor-pointer">
@@ -595,16 +588,12 @@ function FileField({
           </label>
         </Button>
       ) : value.length === 0 ? (
-        <span className="text-sm text-muted-foreground">
-          {t('form.noFile')}
-        </span>
+        <span className="text-sm text-text-3">{t('form.noFile')}</span>
       ) : null}
     </div>
   )
 }
 
-// ───────────────────────── 明细子表（可增删行） ─────────────────────────
-/** 明细列的最小宽度（按控件需要），没列出的用 min-w-28 */
 const COLUMN_MIN_WIDTH: Partial<Record<FieldDef['type'], string>> = {
   textarea: 'min-w-48',
   date: 'min-w-36',
@@ -643,20 +632,19 @@ function TableField({
 
   return (
     <div className="space-y-2">
-      <div className="overflow-x-auto rounded-lg bg-fill">
+      <div className="min-w-0 overflow-x-auto rounded-xl bg-block-2">
         <table className="w-full text-sm">
-          <thead className="text-text-3">
+          <thead className="text-xs text-text-3">
             <tr>
               {cols.map((c) => (
                 <th
                   key={c.key}
                   className="px-3 py-2 text-left font-medium whitespace-nowrap"
                 >
-                  {/* 列宽下限放在表头里撑开（表格单元格的 min-width 各浏览器不一致），窄屏横向滚动，不把控件挤坏 */}
                   <div className={COLUMN_MIN_WIDTH[c.type] ?? 'min-w-28'}>
                     {c.label}
                     {c.required ? (
-                      <span className="ml-0.5 text-destructive">*</span>
+                      <span className="ml-0.5 text-danger-text">*</span>
                     ) : null}
                   </div>
                 </th>
@@ -669,7 +657,7 @@ function TableField({
               <tr>
                 <td
                   colSpan={cols.length + (readOnly ? 0 : 1)}
-                  className="px-3 py-3 text-center text-muted-foreground"
+                  className="px-3 py-3 text-center text-text-3"
                 >
                   {t('form.noRows')}
                 </td>
@@ -678,7 +666,7 @@ function TableField({
             {value.map((row, i) => (
               <tr key={i} className="border-t border-separator align-top">
                 {cols.map((c) => (
-                  <td key={c.key} className="px-2 py-1.5">
+                  <td key={c.key} className="px-2 py-2 first:pl-3 last:pr-3">
                     <FieldControl
                       field={c}
                       value={row[c.key]}
@@ -688,18 +676,18 @@ function TableField({
                       errorKey={`${errorKey}[${i}].${c.key}`}
                     />
                     {errors[`${errorKey}[${i}].${c.key}`] ? (
-                      <p className="mt-0.5 text-xs text-destructive">
+                      <p className="mt-0.5 text-xs text-danger-text">
                         {errors[`${errorKey}[${i}].${c.key}`]}
                       </p>
                     ) : null}
                   </td>
                 ))}
                 {!readOnly ? (
-                  <td className="px-2 py-1.5 align-middle">
+                  <td className="px-2 py-2 align-middle">
                     <button
                       type="button"
                       onClick={() => delRow(i)}
-                      className="flex w-full items-center justify-center text-muted-foreground hover:text-destructive"
+                      className="flex w-full items-center justify-center text-text-3 hover:text-danger-text"
                     >
                       <Trash2 className="size-4" />
                     </button>

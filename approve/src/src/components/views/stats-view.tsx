@@ -1,21 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Download, Loader2 } from 'lucide-react'
 import { api, ApiError, downloadFile } from '#/lib/api'
-import { Card, CardContent, CardHeader, CardTitle } from '#/components/ui/card'
 import { Bone, ErrorBar, Loading } from '#/components/ui/misc'
 import { AdminTabs } from '#/components/admin-tabs'
 import { Button } from '#/components/ui/button'
+import { Drawer } from '#/components/ui/drawer'
 import { Input } from '#/components/ui/input'
 import { Label } from '#/components/ui/label'
 import { DatePicker } from '#/components/ui/date-picker'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '#/components/ui/dialog'
 import {
   Select,
   SelectContent,
@@ -82,32 +74,26 @@ export function StatsView() {
   return (
     <div>
       <AdminTabs />
-      {/* 标题独占一行，让右上角留给胶囊；说明和导出按钮放下一行 */}
-      <h1 className="page-head mb-4 text-lg font-semibold max-md:hidden">
-        {t('stats.title')}
-      </h1>
+
       {loading ? (
         <Loading>
           <div className="mb-4 flex min-h-8 items-center">
-            <Bone className="h-4 w-28" />
+            <Bone className="h-4 w-32" />
           </div>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {Array.from({ length: 6 }, (_, i) => (
-              <Card key={i} className="gap-3">
-                <CardHeader>
-                  <Bone className="h-5 w-20" />
-                </CardHeader>
-                <CardContent>
-                  <Bone className="h-9 w-16" />
-                </CardContent>
-              </Card>
+              <div key={i} className="rounded-2xl bg-block p-5">
+                <Bone className="mb-3 h-4 w-20" />
+                <Bone className="h-9 w-16" />
+              </div>
             ))}
           </div>
         </Loading>
       ) : null}
+
       {stats ? (
-        <div className="mb-4 flex min-h-8 items-center gap-3">
-          <p className="flex-1 text-sm text-text-3">
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <p className="min-w-0 flex-1 text-sm text-text-3">
             {stats.scope === 'all'
               ? t('stats.scope.all')
               : t('stats.scope.mine')}
@@ -115,29 +101,31 @@ export function StatsView() {
           </p>
           {stats.scope === 'all' ? (
             <Button onClick={() => setExportOpen(true)}>
-              <Download className="size-4" /> {t('stats.export')}
+              <Download className="size-4" />
+              {t('stats.export')}
             </Button>
           ) : null}
         </div>
       ) : null}
+
       {error ? <ErrorBar message={error} /> : null}
+
       {stats ? (
-        <div className="space-y-5">
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            <StatCard
-              label={t('adminInst.effectiveTotal')}
-              count={stats.total}
-              highlight
-            />
-            <StatCard label={t('stats.card.todo')} count={stats.todo} />
-            {entries.map((e) => (
-              <StatCard key={e.key} label={e.label} count={e.count} />
-            ))}
-          </div>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <StatCard
+            label={t('adminInst.effectiveTotal')}
+            count={stats.total}
+            highlight
+          />
+          <StatCard label={t('stats.card.todo')} count={stats.todo} />
+          {entries.map((e) => (
+            <StatCard key={e.key} label={e.label} count={e.count} />
+          ))}
         </div>
       ) : null}
+
       {stats?.scope === 'all' ? (
-        <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+        <ExportDrawer open={exportOpen} onOpenChange={setExportOpen} />
       ) : null}
     </div>
   )
@@ -153,28 +141,21 @@ function StatCard({
   highlight?: boolean
 }) {
   return (
-    <Card className="gap-3">
-      <CardHeader>
-        <CardTitle className="text-sm font-medium text-text-3">
-          {label}
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <span
-          className={
-            highlight
-              ? 'text-3xl font-semibold text-primary-text'
-              : 'text-3xl font-semibold'
-          }
-        >
-          {count}
-        </span>
-      </CardContent>
-    </Card>
+    <div className="rounded-2xl bg-block p-5">
+      <p className="text-xs font-medium text-text-3">{label}</p>
+      <p
+        className={
+          highlight
+            ? 'mt-2 text-3xl font-semibold text-primary-text tabular-nums'
+            : 'mt-2 text-3xl font-semibold text-foreground tabular-nums'
+        }
+      >
+        {count}
+      </p>
+    </div>
   )
 }
 
-// 导出可选状态（不选=全部状态）。
 const EXPORT_STATUSES = [
   ['voided', 'adminInst.voided'],
   ['running', 'stats.status.running'],
@@ -192,8 +173,8 @@ function ymd(d: Date): string {
   ).padStart(2, '0')}`
 }
 
-/** 导出筛选弹窗：时间范围 + 状态(多选) + 模板 + 关键字 → XLSX 下载。 */
-function ExportDialog({
+/** 导出筛选右侧抽屉（UI_GUIDELINES §4.1：多字段表单使用右侧抽屉） */
+function ExportDrawer({
   open,
   onOpenChange,
 }: {
@@ -212,7 +193,6 @@ function ExportDialog({
 
   useEffect(() => {
     if (!open) return
-    // 默认最近 30 天，避免一次导全量。
     const now = new Date()
     setTo(ymd(now))
     setFrom(ymd(new Date(now.getTime() - 29 * 86400000)))
@@ -283,99 +263,15 @@ function ExportDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{t('stats.export.title')}</DialogTitle>
-          <DialogDescription>{t('stats.export.desc')}</DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">
-                {t('stats.export.from')}
-              </Label>
-              <DatePicker
-                value={from}
-                onChange={setFrom}
-                placeholder={t('stats.export.datePlaceholder')}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs text-muted-foreground">
-                {t('stats.export.to')}
-              </Label>
-              <DatePicker
-                value={to}
-                onChange={setTo}
-                placeholder={t('stats.export.datePlaceholder')}
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">
-              {t('stats.export.statusLabel')}
-              <span className="ml-2 font-normal text-muted-foreground">
-                {t('adminInst.exportDefault')}
-              </span>
-            </Label>
-            <div className="flex flex-wrap gap-2">
-              {EXPORT_STATUSES.map(([v, l]) => (
-                <button
-                  key={v}
-                  type="button"
-                  onClick={() => toggleStatus(v)}
-                  className={pillClass(statuses.has(v))}
-                >
-                  {t(l)}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">
-              {t('stats.export.templateLabel')}
-            </Label>
-            <Select value={defId} onValueChange={setDefId}>
-              <SelectTrigger className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_TEMPLATES}>
-                  {t('stats.export.allTemplates')}
-                </SelectItem>
-                {defs.map((d) => (
-                  <SelectItem key={d.id} value={String(d.id)}>
-                    {d.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {defId !== ALL_TEMPLATES ? (
-              <p className="text-xs text-muted-foreground">
-                {t('stats.export.templateHint')}
-              </p>
-            ) : null}
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs text-muted-foreground">
-              {t('stats.export.keywordLabel')}
-            </Label>
-            <Input
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-              placeholder={t('stats.export.keywordPlaceholder')}
-            />
-          </div>
-
-          {error ? <ErrorBar message={error} /> : null}
-        </div>
-
-        <DialogFooter>
+    <Drawer
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('stats.export.title')}
+      description={t('stats.export.desc')}
+      sizeClassName="md:max-w-[480px]"
+      preventClose={busy}
+      footer={
+        <>
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
@@ -387,8 +283,93 @@ function ExportDialog({
             {busy ? <Loader2 className="size-4 animate-spin" /> : null}
             {t('stats.export.submit')}
           </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div className="min-w-0 space-y-1.5">
+            <Label className="text-xs text-text-2">
+              {t('stats.export.from')}
+            </Label>
+            <DatePicker
+              value={from}
+              onChange={setFrom}
+              placeholder={t('stats.export.datePlaceholder')}
+            />
+          </div>
+          <div className="min-w-0 space-y-1.5">
+            <Label className="text-xs text-text-2">
+              {t('stats.export.to')}
+            </Label>
+            <DatePicker
+              value={to}
+              onChange={setTo}
+              placeholder={t('stats.export.datePlaceholder')}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-text-2">
+            {t('stats.export.statusLabel')}
+            <span className="ml-2 font-normal text-text-3">
+              {t('adminInst.exportDefault')}
+            </span>
+          </Label>
+          <div className="flex flex-wrap gap-1.5">
+            {EXPORT_STATUSES.map(([v, l]) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => toggleStatus(v)}
+                className={pillClass(statuses.has(v))}
+              >
+                {t(l)}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-text-2">
+            {t('stats.export.templateLabel')}
+          </Label>
+          <Select value={defId} onValueChange={setDefId}>
+            <SelectTrigger className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_TEMPLATES}>
+                {t('stats.export.allTemplates')}
+              </SelectItem>
+              {defs.map((d) => (
+                <SelectItem key={d.id} value={String(d.id)}>
+                  {d.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          {defId !== ALL_TEMPLATES ? (
+            <p className="text-xs text-text-3">
+              {t('stats.export.templateHint')}
+            </p>
+          ) : null}
+        </div>
+
+        <div className="space-y-1.5">
+          <Label className="text-xs text-text-2">
+            {t('stats.export.keywordLabel')}
+          </Label>
+          <Input
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder={t('stats.export.keywordPlaceholder')}
+          />
+        </div>
+
+        {error ? <ErrorBar message={error} /> : null}
+      </div>
+    </Drawer>
   )
 }

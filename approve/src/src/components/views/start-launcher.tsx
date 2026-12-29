@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate } from '@tanstack/react-router'
+import { Link } from '@tanstack/react-router'
 import { ListFilter, Search } from 'lucide-react'
 import { api, ApiError } from '#/lib/api'
 import { categoryDisplayName, groupOf } from '#/lib/categories'
@@ -14,8 +14,10 @@ import {
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
 import { Bone, EmptyState, ErrorBar, Loading } from '#/components/ui/misc'
+import { TemplateIconBadge } from '#/components/ui/template-icon'
 import { cn } from '#/lib/utils'
 import { segmentClass, segmentListClass } from '#/components/ui/controls'
+import { useWorkbench } from '#/components/workbench-context'
 import { useT } from '#/lib/i18n/context'
 import type { DefSummary } from '#/lib/types'
 
@@ -23,12 +25,11 @@ const ALL = '__all__'
 
 export function StartLauncher() {
   const t = useT()
-  const navigate = useNavigate()
+  const { isAdmin, openStartDrawer } = useWorkbench()
   const { categories } = useCategories()
   const [defs, setDefs] = useState<Array<DefSummary>>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [isAdmin, setIsAdmin] = useState(false)
   const [tab, setTab] = useState<string>(ALL)
   const [keyword, setKeyword] = useState('')
 
@@ -39,12 +40,8 @@ export function StartLauncher() {
         setError(e instanceof ApiError ? e.message : t('start.loadFailed')),
       )
       .finally(() => setLoading(false))
-    api<{ isAdmin?: boolean }>('/me')
-      .then((me) => setIsAdmin(!!me.isAdmin))
-      .catch(() => setIsAdmin(false))
-  }, [])
+  }, [t])
 
-  // 仅展示有模板的分组（按动态分类顺序）。
   const groupsWithDefs = useMemo(() => {
     const kw = keyword.trim().toLowerCase()
     const matched = kw
@@ -71,14 +68,10 @@ export function StartLauncher() {
 
   return (
     <div>
-      {/* 桌面端标题（移动端顶部标题栏已显示）；标题独占一行，让右上角留给胶囊 */}
-      <h1 className="page-head mb-4 text-lg font-semibold max-md:hidden">
-        {t('nav.start')}
-      </h1>
-      {/* 顶部：分类页签（桌面）+ 搜索；移动端搜索框右侧用筛选图标弹出分类 */}
+      {/* 顶部工具栏：分类分段切换（桌面）+ 等高搜索框 + 移动端分类筛选 */}
       <div className="mb-5 flex items-center gap-3 max-sm:flex-col max-sm:items-stretch">
         {loading ? (
-          <Bone className="h-9 w-72 rounded-xl max-sm:hidden" />
+          <Bone className="h-8 w-72 rounded-[12px] max-sm:hidden" />
         ) : (
           <div className={cn(segmentListClass, 'max-sm:hidden')}>
             <TabPill active={tab === ALL} onClick={() => setTab(ALL)}>
@@ -97,7 +90,7 @@ export function StartLauncher() {
         )}
         <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-64">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-3" />
             <Input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
@@ -105,7 +98,6 @@ export function StartLauncher() {
               className="pl-8"
             />
           </div>
-          {/* 移动端分类筛选（桌面端有页签，故隐藏）；选中具体分类时图标高亮+圆点 */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -119,7 +111,7 @@ export function StartLauncher() {
               >
                 <ListFilter className="size-4" />
                 {tab !== ALL ? (
-                  <span className="absolute top-1 right-1 size-1.5 rounded-full bg-primary" />
+                  <span className="absolute top-1.5 right-1.5 size-2 rounded-full bg-primary" />
                 ) : null}
               </Button>
             </DropdownMenuTrigger>
@@ -142,13 +134,13 @@ export function StartLauncher() {
       {error ? <ErrorBar message={error} /> : null}
 
       {loading ? (
-        <Loading className="space-y-7">
-          {[5, 3].map((count) => (
+        <Loading className="space-y-6">
+          {[6, 4].map((count) => (
             <section key={count}>
-              <Bone className="mb-3 h-5 w-12" />
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              <Bone className="mb-3 h-4 w-14" />
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                 {Array.from({ length: count }, (_, i) => (
-                  <Bone key={i} className="h-[52px] rounded-2xl" />
+                  <Bone key={i} className="h-[60px] rounded-2xl" />
                 ))}
               </div>
             </section>
@@ -160,30 +152,27 @@ export function StartLauncher() {
           hint={isAdmin ? t('start.emptyHintAdmin') : t('start.emptyHintUser')}
         />
       ) : (
-        <div className="space-y-7">
+        <div className="space-y-6">
           {visibleGroups.map((g) => (
             <section key={g.code}>
-              <h2 className="mb-3 text-sm font-medium text-text-3">
+              <h2 className="mb-3 text-xs font-semibold tracking-wide text-text-3">
                 {g.label}
               </h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6">
                 {g.items.map((d) => (
                   <button
                     key={d.id}
                     type="button"
-                    onClick={() =>
-                      navigate({
-                        to: '/start/$defId',
-                        params: { defId: String(d.id) },
-                        search: { from: '/' },
-                      })
-                    }
-                    className="flex items-center gap-3 rounded-2xl bg-block px-4 py-3.5 text-left transition-colors hover:bg-block-hover"
+                    onClick={() => openStartDrawer(d.id)}
+                    className="approve-card-hover flex cursor-pointer items-center gap-3 rounded-2xl bg-block px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
                   >
-                    <span className="text-2xl leading-none">
-                      {d.icon || '📄'}
-                    </span>
-                    <span className="truncate text-sm font-medium">
+                    <TemplateIconBadge
+                      icon={d.icon}
+                      category={d.category}
+                      name={d.name}
+                      size="md"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                       {d.name}
                     </span>
                   </button>
@@ -195,12 +184,12 @@ export function StartLauncher() {
       )}
 
       {isAdmin ? (
-        <p className="mt-8 text-center text-xs text-muted-foreground">
+        <p className="mt-8 text-center text-xs text-text-3">
           {t('start.createHintPrefix')}
           <Link
             to="/admin/defs/$id"
             params={{ id: 'new' }}
-            className="ml-1 text-link hover:underline"
+            className="ml-1 font-medium text-link hover:underline"
           >
             {t('start.createTemplate')}
           </Link>

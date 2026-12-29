@@ -8,6 +8,14 @@
     />
     <title>Approval Center</title>
     <link rel="icon" href="/apps/approve/favicon.ico" />
+    <style>
+      html.light {
+        background-color: #f2f3f5;
+      }
+      html.dark {
+        background-color: #0f0f11;
+      }
+    </style>
     <script>
       (function () {
         try {
@@ -19,8 +27,11 @@
               : stored === 'light' || stored === 'dark' || stored === 'auto'
                 ? stored
                 : 'auto';
-          var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          var resolved = mode === 'auto' ? (prefersDark ? 'dark' : 'light') : mode;
+          var prefersDark = window.matchMedia(
+            '(prefers-color-scheme: dark)',
+          ).matches;
+          var resolved =
+            mode === 'auto' ? (prefersDark ? 'dark' : 'light') : mode;
           var root = document.documentElement;
           root.classList.remove('light', 'dark');
           root.classList.add(resolved);
