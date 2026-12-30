@@ -1,0 +1,19 @@
+{
+    "name": "DooTask AI Bridge",
+    "guid": "asc.{D007A5C0-A1B2-4C3D-8E9F-D007A5C0A101}",
+    "version": "1.0.0",
+    "minVersion": "7.0.0",
+    "variations": [
+        {
+            "description": "DooTask AI background editor bridge",
+            "url": "index.html",
+            "icons": [],
+            "isViewer": true,
+            "EditorsSupport": ["word", "cell", "slide"],
+            "type": "background",
+            "initDataType": "none",
+            "buttons": [],
+            "events": ["onContextMenuShow", "onContextMenuClick"]
+        }
+    ]
+}
