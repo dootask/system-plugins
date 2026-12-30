@@ -1,0 +1,21 @@
+services:
+  approve:
+    image: "dootask/approve:${PLUGIN_VERSION}"
+    restart: unless-stopped
+    environment:
+      - TZ=${TIMEZONE:-PRC}
+      - APPROVE_ADMIN_USER_IDS=${APPROVE_ADMIN_USER_IDS}
+      - APPROVE_VERSION=${PLUGIN_VERSION}
+      - APPROVE_MAX_UPLOAD_MB=${APPROVE_MAX_UPLOAD_MB:-10}
+      # 以下旧 MySQL 连接信息平时不连，仅首次启动或管理员手动触发迁移时只读连旧库导入历史数据。
+      - DB_HOST=${DB_HOST}
+      - DB_PORT=${DB_PORT}
+      - DB_DATABASE=${DB_DATABASE}
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_PREFIX=${DB_PREFIX}
+    volumes:
+      - approve-data:/app/data
+
+volumes:
+  approve-data:

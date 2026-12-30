@@ -35,7 +35,6 @@ menu_items:
       zh: 审批中心
     url: "apps/approve/?theme={system_theme}&lang={system_lang}"
     chrome: immersive
-    badge_clear_on_open: false
   - key: details
     label:
       en: Approval Details
