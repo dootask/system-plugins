@@ -1,5 +1,3 @@
-# 28.4.4
-
 ## Engine
 
 - Upgraded Manticore Search to 28.4.4 with Auto Embeddings: the engine calls the AI Assistant's free embedding model automatically on write, enabling zero-config semantic search.

@@ -1,5 +1,3 @@
-# Changelog
-
 ## Changed
 - Adapted to the new DooTask app window: OKR Management opens as a full page, and theme, language and mobile safe areas follow DooTask in real time.
 - OKR tags in messages and OKR discussion groups now open OKR details in a dialog.

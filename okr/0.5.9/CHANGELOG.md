@@ -1,5 +1,3 @@
-# Changelog
-
 ## Added
 - OKR now works with the AI assistant and app commands, so you can query and manage your goals directly through conversation.
 

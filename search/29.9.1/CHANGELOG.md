@@ -1,5 +1,3 @@
-# 29.9.1
-
 ## Dashboard
 
 - Adapted to the new DooTask app window: theme and mobile safe areas follow DooTask in real time.

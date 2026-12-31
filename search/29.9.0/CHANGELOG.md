@@ -1,5 +1,3 @@
-# 29.9.0
-
 ## Engine
 
 - Upgraded Manticore Search to 29.9.0. Existing 28.4.4 data is read as-is: no data wipe, no re-embedding, no full rebuild.
